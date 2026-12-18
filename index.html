@@ -92,6 +92,99 @@
       50% { opacity: 0.55; transform: scale(1.25); }
     }
     .pulse-dot { animation: pulseDot 2s ease-in-out infinite; }
+  
+    .top-horiz-scroll {
+      scrollbar-width: auto;
+      scrollbar-color: #5B4BFF #E2E8F0;
+    }
+    .top-horiz-scroll::-webkit-scrollbar {
+      height: 14px;
+    }
+    .top-horiz-scroll::-webkit-scrollbar-track {
+      background: #E2E8F0;
+      border-radius: 999px;
+    }
+    .top-horiz-scroll::-webkit-scrollbar-thumb {
+      background: #5B4BFF;
+      border-radius: 999px;
+      border: 2px solid #E2E8F0;
+    }
+    .top-horiz-scroll::-webkit-scrollbar-thumb:hover {
+      background: #4338CA;
+    }
+  
+    /* Custom Rounded Dropdowns (replaces sharp native OS select popups) */
+    .cselect-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.16s ease;
+    }
+    .cselect-btn:hover {
+      filter: brightness(0.98);
+    }
+    .cselect-btn.is-open {
+      box-shadow: 0 0 0 3px rgba(91, 75, 255, 0.18);
+    }
+    .cselect-chevron {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      opacity: 0.72;
+      transition: transform 0.18s ease;
+    }
+    .cselect-btn.is-open .cselect-chevron {
+      transform: rotate(180deg);
+    }
+    @keyframes cselectPop {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .cselect-menu {
+      position: fixed;
+      z-index: 9999;
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 22px 48px -12px rgba(22, 24, 41, 0.24), 0 6px 16px -4px rgba(91, 75, 255, 0.10);
+      padding: 6px;
+      max-height: 290px;
+      overflow-y: auto;
+      animation: cselectPop 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cselect-item {
+      width: 100%;
+      text-align: left;
+      border-radius: 13px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #161829;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      background: transparent;
+      border: none;
+    }
+    .cselect-item:hover {
+      background: #EEF0FF;
+      color: #5B4BFF;
+    }
+    .cselect-item.is-selected {
+      background: #5B4BFF;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .cselect-item.is-selected:hover {
+      background: #4B3BE8;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body class="p-2 sm:p-4 md:p-6">
@@ -501,10 +594,6 @@
             </label>
           </div>
           <div class="flex items-center gap-2">
-            <div class="flex items-center gap-1 bg-slate-100 rounded-full p-0.5">
-              <button onclick="scrollTeamMatrix(-360)" title="Cuộn sang trái" class="px-2.5 py-1 rounded-full hover:bg-white text-xs font-extrabold text-slate-700 transition-colors">← Cuộn</button>
-              <button onclick="scrollTeamMatrix(360)" title="Cuộn sang phải" class="px-2.5 py-1 rounded-full hover:bg-white text-xs font-extrabold text-slate-700 transition-colors">Cuộn →</button>
-            </div>
             <select id="hcsnTeamFilter" onchange="renderTeamMatrix()" class="hidden px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-bold text-ink focus:outline-none">
               <option value="ALL">Tất cả tổ HCSN</option>
             </select>
@@ -512,13 +601,12 @@
           </div>
         </div>
 
-        <!-- Matrix Table Card with Sticky Top Horizontal Scrollbar & Fixed Viewport Height -->
-        <div class="bg-white rounded-[24px] border border-slate-200/80 shadow-card overflow-hidden">
-          <!-- Synchronized Top Horizontal Scrollbar (always visible above table) -->
-          <div id="teamTopScroll" class="overflow-x-auto custom-scroll bg-slate-100/90 border-b border-slate-200" style="height:14px;">
-            <div id="teamTopScrollInner" style="height:1px;"></div>
+        <!-- Matrix Table Card with Prominent Sticky Top Horizontal Scrollbar (no inner vertical scroll) -->
+        <div class="bg-white rounded-[24px] border border-slate-200/80 shadow-card">
+          <div id="teamTopScroll" class="sticky top-0 z-40 overflow-x-auto top-horiz-scroll bg-slate-100 border-b border-slate-300 rounded-t-[24px]" style="height:18px;">
+            <div id="teamTopScrollInner" style="height:2px;"></div>
           </div>
-          <div id="teamMatrixContainer" class="overflow-auto custom-scroll max-h-[68vh]"></div>
+          <div id="teamMatrixContainer" class="overflow-x-auto custom-scroll rounded-b-[24px]"></div>
         </div>
       </section>
 
@@ -859,7 +947,7 @@
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Trung tâm mặc định</label>
-          <select id="modalCenterSelect" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand focus:bg-white focus:outline-none text-sm font-semibold text-ink">
+          <select id="modalCenterSelect" onchange="renderOnboardingSuggestions()" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand focus:bg-white focus:outline-none text-sm font-semibold text-ink">
             <option value="TW_IHOS">Trung tâm TW - ĐH (Mặc định)</option>
             <option value="HCSN">Trung tâm HCSN</option>
           </select>
@@ -2221,6 +2309,7 @@
       const container = document.getElementById('teamMatrixContainer');
       container.innerHTML = html;
       syncTeamTopScrollbar();
+      safeRefreshCustomSelects();
     }
 
     function syncTeamTopScrollbar() {
@@ -2382,15 +2471,48 @@
     }
 
     // ==================== ONBOARDING MODAL ====================
-    function openOnboardingModal() {
-      const emp = getSelectedEmployee();
-      state.modalPickedEmpId = emp ? emp.id : null;
+    function renderOnboardingSuggestions() {
+      const box = document.getElementById('modalEmpSuggestions');
       const inp = document.getElementById('modalEmpInput');
-      inp.value = emp ? `${emp.name}${emp.code ? ' (' + emp.code + ')' : ''}` : '';
-      document.getElementById('modalCenterSelect').value = (emp && emp.sheet) ? emp.sheet : 'TW_IHOS';
-      document.getElementById('modalEmpPicked').textContent = emp ? `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}` : '';
-      document.getElementById('modalEmpSuggestions').innerHTML = '';
+      const centerSel = document.getElementById('modalCenterSelect');
+      if (!box || !inp) return;
+      const q = normalizeVN(inp.value.trim());
+      const center = centerSel ? centerSel.value : 'TW_IHOS';
+      let list = appData.employees;
+      if (q) {
+        list = list.filter(e => normalizeVN(e.name).includes(q) || normalizeVN(e.code).includes(q));
+      } else {
+        list = list.filter(e => e.sheet === center);
+      }
+      box.innerHTML = list.slice(0, 25).map(emp => {
+        const active = state.modalPickedEmpId === emp.id;
+        return `<button type="button" onclick="pickModalEmp('${emp.id.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-xl border ${active ? 'bg-brandSoft border-brand text-brand' : 'bg-slate-50 border-slate-100 hover:bg-brandSoft/60'} text-xs font-semibold flex justify-between items-center transition-colors">
+          <span>${escapeHtml(emp.name)} <span class="text-slate-400 font-normal">(${emp.code || ''})</span></span>
+          <span class="text-[10px] text-brand font-bold">${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function openOnboardingModal(isFirstVisit = false) {
+      const inp = document.getElementById('modalEmpInput');
+      const centerSel = document.getElementById('modalCenterSelect');
+      const pickedEl = document.getElementById('modalEmpPicked');
+      if (isFirstVisit) {
+        state.modalPickedEmpId = null;
+        if (inp) inp.value = '';
+        if (centerSel) centerSel.value = 'TW_IHOS';
+        if (pickedEl) pickedEl.textContent = 'Vui lòng chọn tên của bạn trong danh sách bên dưới';
+      } else {
+        const emp = getSelectedEmployee();
+        state.modalPickedEmpId = emp ? emp.id : null;
+        if (inp) inp.value = emp ? `${emp.name}${emp.code ? ' (' + emp.code + ')' : ''}` : '';
+        if (centerSel) centerSel.value = (emp && emp.sheet) ? emp.sheet : 'TW_IHOS';
+        if (pickedEl) pickedEl.textContent = emp ? `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}` : '';
+      }
+      renderOnboardingSuggestions();
       document.getElementById('onboardingModal').classList.remove('hidden');
+      safeRefreshCustomSelects();
+      if (inp) setTimeout(() => inp.focus(), 60);
     }
 
     function closeOnboardingModal() {
@@ -2456,6 +2578,7 @@
       ov[key] = role;
       localStorage.setItem('lth_v4_score_overrides', JSON.stringify(ov));
       renderScoringView();
+      safeRefreshCustomSelects();
     }
 
     // Dán URL Web App Apps Script của bạn vào đây nếu muốn cố định sẵn cho cả trung tâm trên GitHub Pages
@@ -2669,6 +2792,7 @@
       scoreState.month = ym;
       document.getElementById('scoreStdDaysInput').value = countWeekdaysInMonth(ym);
       renderScoringView();
+      safeRefreshCustomSelects();
     }
 
     function setScoreGroup(grp) {
@@ -2683,6 +2807,7 @@
         scoreState.selectedStaffName = staffList[0];
       }
       renderScoringView();
+      safeRefreshCustomSelects();
     }
 
     function setScoreSubTab(sub) {
@@ -2694,11 +2819,13 @@
         document.getElementById(`scoring-sub-${s}`).classList.toggle('hidden', s !== sub);
       });
       renderScoringView();
+      safeRefreshCustomSelects();
     }
 
     function selectScoreStaff(name) {
       scoreState.selectedStaffName = name;
       renderScoringView();
+      safeRefreshCustomSelects();
     }
 
     function matchScheduleEmployee(staffName) {
@@ -2774,15 +2901,35 @@
             const role = inferredRole;
             const rule = SCORE_RULES[role] || SCORE_RULES.dt_le;
 
+            const isAfternoonSeg = /(?:^|[\s_,+/(-])(2\/2|chieu)(?:$|[\s_,+/)-])|(?:_|\s)c(?=\s|$|\+)/.test(normSeg);
             let pts = 0;
             if (role === 'demo' || role === 'noibo') {
-              pts = rule.rate;
+              const otMult = (isWeekend || (isSatHalfWork && isAfternoonSeg)) ? 1.5 : 1.0;
+              pts = Math.round(rule.rate * otMult * 100) / 100;
+            } else if (isSatHalfWork) {
+              // Từ T12: sáng T7 tính x1.0 (giờ hành chính tới 12h30), chiều T7 nhân x1.5
+              if (isAfternoonSeg) {
+                pts = Math.round(rule.rate * dayFrac * 1.5 * 100) / 100;
+              } else if (isHalf) {
+                pts = Math.round(rule.rate * 0.5 * 1.0 * 100) / 100;
+              } else if (dayFrac >= 1.0) {
+                // Cả ngày T7 = 0.5 sáng (x1.0) + 0.5 chiều (x1.5) = 1.25
+                pts = Math.round(rule.rate * (0.5 * 1.0 + 0.5 * 1.5) * 100) / 100;
+              } else {
+                pts = Math.round(rule.rate * dayFrac * 100) / 100;
+              }
             } else {
-              const mult = (isWeekend && (rule.cat === 1 || rule.cat === 2)) ? 1.5 : 1.0;
+              // Chủ nhật (hoặc T7 trước T12): nhân x1.5 cho tất cả ngày làm cuối tuần
+              const mult = isWeekend ? 1.5 : 1.0;
               pts = Math.round(rule.rate * dayFrac * mult * 100) / 100;
             }
             if (rule.cat >= 1 && rule.cat <= 6) {
-              if (!isWeekend) awayTrainingDays += isSatHalfWork ? Math.min(dayFrac, 0.5) : dayFrac;
+              if (isSatHalfWork) {
+                // Chỉ trừ quỹ CSKH buổi sáng T7 (không trừ nếu chỉ làm chiều T7)
+                if (!isAfternoonSeg) awayTrainingDays += Math.min(dayFrac, 0.5);
+              } else if (!isWeekend) {
+                awayTrainingDays += dayFrac;
+              }
             }
             if (rule.cat > 0) catTotals[rule.cat] = Math.round((catTotals[rule.cat] + pts) * 100) / 100;
             items.push({ iso, seg, role, dayFrac, isWeekend, pts, ovKey, isLeave: false });
@@ -2884,7 +3031,7 @@
 
           document.getElementById('scoreDetailCountBadge').textContent = `${sel.items.length} mục`;
           if (sel.items.length === 0) {
-            document.getElementById('scoreDetailItems').innerHTML = `<div class="p-4 text-center text-xs text-slate-400">Không có dòng lịch tập huấn/trực nào trong tháng này trên Sheet công tác.</div>`;
+            setTimeout(safeRefreshCustomSelects, 0); document.getElementById('scoreDetailItems').innerHTML = `<div class="p-4 text-center text-xs text-slate-400">Không có dòng lịch tập huấn/trực nào trong tháng này trên Sheet công tác.</div>`;
           } else {
             document.getElementById('scoreDetailItems').innerHTML = sel.items.map(it => {
               const sd = formatShortDay(it.iso);
@@ -3140,12 +3287,13 @@
       document.getElementById('scoreStdDaysInput').value = countWeekdaysInMonth(scoreState.month);
       initPwaSupport();
       renderAll();
+      safeRefreshCustomSelects();
       startBackgroundHeartbeat();
       syncFromGoogleSheets(false);
 
-      // Show onboarding on true first visit only if no saved profile
+      // Show onboarding modal on first visit when no profile has been saved yet
       if (!savedProfile) {
-        // Keep main dashboard visible immediately; user can click gear icon or save via banner/modal
+        openOnboardingModal(true);
       }
     }
 
@@ -3157,6 +3305,131 @@
       document.getElementById('modalCenterSelect').value = emp.sheet;
       document.getElementById('modalEmpPicked').textContent = `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}`;
       document.getElementById('modalEmpSuggestions').innerHTML = '';
+    }
+
+
+    // ==================== CUSTOM ROUNDED DROPDOWN ENHANCER ====================
+    let _activeCSelectMenu = null;
+    let _activeCSelectBtn = null;
+
+    function closeCustomSelectMenu() {
+      if (_activeCSelectMenu) {
+        _activeCSelectMenu.remove();
+        _activeCSelectMenu = null;
+      }
+      if (_activeCSelectBtn) {
+        _activeCSelectBtn.classList.remove('is-open');
+        _activeCSelectBtn = null;
+      }
+    }
+
+    function openCustomSelectMenu(sel, btn) {
+      const wasSame = (_activeCSelectBtn === btn);
+      closeCustomSelectMenu();
+      if (wasSame) return;
+
+      const menu = document.createElement('div');
+      menu.className = 'cselect-menu custom-scroll';
+      const opts = Array.from(sel.options);
+      opts.forEach(opt => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        const isSel = opt.value === sel.value;
+        item.className = 'cselect-item' + (isSel ? ' is-selected' : '');
+        item.innerHTML = `<span class="truncate">${escapeHtml(opt.textContent)}</span>` +
+          (isSel ? `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : '');
+        item.onclick = (ev) => {
+          ev.stopPropagation();
+          sel.value = opt.value;
+          updateCustomSelectButton(sel, btn);
+          closeCustomSelectMenu();
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        menu.appendChild(item);
+      });
+
+      document.body.appendChild(menu);
+      const rect = btn.getBoundingClientRect();
+      const minW = Math.max(rect.width, 200);
+      menu.style.minWidth = minW + 'px';
+      menu.style.maxWidth = Math.min(window.innerWidth - 24, Math.max(minW, 320)) + 'px';
+
+      const menuH = Math.min(menu.scrollHeight, 290);
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      let top = rect.bottom + 6;
+      if (spaceBelow < menuH && spaceAbove > spaceBelow) {
+        top = Math.max(10, rect.top - menuH - 6);
+      }
+      let left = rect.left;
+      const actualW = menu.offsetWidth || minW;
+      if (left + actualW > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - actualW - 12);
+      }
+      menu.style.top = top + 'px';
+      menu.style.left = left + 'px';
+
+      btn.classList.add('is-open');
+      _activeCSelectMenu = menu;
+      _activeCSelectBtn = btn;
+
+      const selectedEl = menu.querySelector('.is-selected');
+      if (selectedEl) selectedEl.scrollIntoView({ block: 'nearest' });
+    }
+
+    function updateCustomSelectButton(sel, btn) {
+      const labelSpan = btn.querySelector('.cselect-label');
+      const selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+      const nextText = selectedOpt ? selectedOpt.textContent : '';
+      if (labelSpan && labelSpan.textContent !== nextText) labelSpan.textContent = nextText;
+      const isHidden = sel.classList.contains('hidden');
+      if (btn.classList.contains('hidden') !== isHidden) btn.classList.toggle('hidden', isHidden);
+    }
+
+    function refreshCustomSelects() {
+      document.querySelectorAll('select').forEach(sel => {
+        if (sel.dataset.cselectBound === '1') {
+          const existingBtn = sel.nextElementSibling;
+          if (existingBtn && existingBtn.classList.contains('cselect-btn')) {
+            updateCustomSelectButton(sel, existingBtn);
+          }
+          return;
+        }
+        sel.dataset.cselectBound = '1';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        // Copy visual classes from <select>
+        const cls = (sel.getAttribute('class') || '').replace(/\bappearance-none\b/g, '').trim();
+        btn.className = (cls ? cls + ' ' : '') + 'cselect-btn';
+        btn.innerHTML = `<span class="cselect-label truncate"></span><svg class="cselect-chevron" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          openCustomSelectMenu(sel, btn);
+        };
+        sel.style.display = 'none';
+        sel.insertAdjacentElement('afterend', btn);
+        updateCustomSelectButton(sel, btn);
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (_activeCSelectMenu && !_activeCSelectMenu.contains(e.target) && _activeCSelectBtn && !_activeCSelectBtn.contains(e.target)) {
+        closeCustomSelectMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeCustomSelectMenu();
+    });
+    window.addEventListener('resize', closeCustomSelectMenu);
+    window.addEventListener('scroll', (e) => {
+      if (_activeCSelectMenu && e.target !== _activeCSelectMenu && !_activeCSelectMenu.contains(e.target)) {
+        closeCustomSelectMenu();
+      }
+    }, true);
+
+    // Sync custom dropdowns safely (no MutationObserver loop)
+    function safeRefreshCustomSelects() {
+      try { refreshCustomSelects(); } catch (e) {}
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
