@@ -1,0 +1,21 @@
+# Tự xoá cache Cloudflare mỗi khi GitHub Pages build xong.
+# Cần 2 secret trong Settings > Secrets and variables > Actions:
+#   CF_API_TOKEN  (quyền Zone > Cache Purge > Purge)
+#   CF_ZONE_ID
+name: Purge Cloudflare cache
+on:
+  page_build:
+  workflow_dispatch:
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Purge everything
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: |
+          test -n "$CF_API_TOKEN" -a -n "$CF_ZONE_ID" || { echo "Thiếu secret CF_API_TOKEN / CF_ZONE_ID"; exit 1; }
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}'

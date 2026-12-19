@@ -1,8 +1,9 @@
-const CACHE_NAME = 'lich-lam-viec-pwa-v10';
+const CACHE_NAME = 'lich-lam-viec-pwa-v11';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './tailwind.css',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
