@@ -933,6 +933,16 @@
           </div>
         </div>
 
+        <!-- Thuê Zoom nhanh qua OneZoom (khi Zoom trung tâm báo hết hạn / quá tải) -->
+        <a href="https://onezoom.vn/aff/497748" target="_blank" rel="noopener sponsored" class="group flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-[22px] bg-gradient-to-r from-amber-300 to-amber-400 text-ink px-5 py-4 shadow-card hover:shadow-glow transition-all">
+          <span class="w-11 h-11 rounded-2xl bg-ink text-amber-300 flex items-center justify-center shrink-0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-sm font-extrabold">Zoom trung tâm báo hết hạn hoặc quá tải?</span>
+            <span class="block text-xs font-medium text-ink/75 mt-0.5">Thuê nhanh phòng Zoom Meeting / Webinar qua OneZoom để không lỡ buổi tập huấn.</span>
+          </span>
+          <span class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-full bg-ink text-white text-xs font-extrabold group-hover:bg-panelCard transition-colors shrink-0">Thuê phòng Zoom ↗</span>
+        </a>
+
         <!-- All Zoom Accounts Directory -->
         <div class="bg-white rounded-[24px] p-5 border border-slate-200/80 shadow-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -2856,7 +2866,7 @@
         }
         conflictBox.className = 'mt-3.5 rounded-2xl bg-black/25 border border-white/15 p-3.5 text-xs text-white space-y-2';
         const hdrLabel = selZoom.isPredicted ? '⚠ Dự đoán lớp Online trùng buổi TW - ĐH' : '⚠ Lớp Online trùng buổi TW - ĐH';
-        conflictBox.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-extrabold text-amber-300">${hdrLabel}</span><span class="text-[10px] text-indigo-100/80">Bấm từng khối để copy</span></div>` + parts.join('');
+        conflictBox.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-extrabold text-amber-300">${hdrLabel}</span><span class="text-[10px] text-indigo-100/80">Bấm từng khối để copy</span></div>` + parts.join('') + `<a href="${ZOOM_RENT_URL}" target="_blank" rel="noopener sponsored" class="mt-1 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-amber-400 hover:bg-amber-300 text-ink text-[11px] font-extrabold transition-colors">Thiếu phòng? Thuê Zoom nhanh ↗</a>`;
         conflictBox.classList.remove('hidden');
       } else {
         conflictBox.classList.add('hidden');
@@ -3064,7 +3074,7 @@
       if (conflicts.length === 0) {
         radarEl.innerHTML = `<div class="rounded-2xl bg-panelCard p-5 text-center text-xs text-slate-300">Trong 14 ngày tới chưa phát hiện buổi nào vượt quá 2 lớp Online tại TW - ĐH.</div>`;
       } else {
-        radarEl.innerHTML = conflicts.map(c => `
+        radarEl.innerHTML = `<a href="${ZOOM_RENT_URL}" target="_blank" rel="noopener sponsored" class="flex items-center justify-between gap-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-ink px-3.5 py-2.5 text-xs font-extrabold transition-colors"><span>Có buổi vượt 2 phòng Zoom — thuê thêm phòng nhanh</span><span class="whitespace-nowrap shrink-0">Thuê Zoom ↗</span></a>` + conflicts.map(c => `
           <div class="rounded-2xl bg-panelCard border border-amber-400/30 p-3.5 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-extrabold text-amber-300 tabular">${formatVNDate(c.date, true)}</span>
@@ -3324,6 +3334,8 @@
     }
 
     // Dán URL Web App Apps Script của bạn vào đây nếu muốn cố định sẵn cho cả trung tâm trên GitHub Pages
+    // Link thuê phòng Zoom nhanh (OneZoom, mã giới thiệu 497748)
+    const ZOOM_RENT_URL = 'https://onezoom.vn/aff/497748';
     const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvriSZ50Gp-Y8Dxj8WCA8oAJjyzQ5RSNsZe2wQr5p43iJTUGu0jdlcJzju2UPYzOI9sQ/exec';
 
     const CUSTOM_ENTRY_META = {
