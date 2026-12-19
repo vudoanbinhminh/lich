@@ -1912,11 +1912,12 @@
         const monRow = rows[monthRowIdx] || [];
         dataStartRow = monthRowIdx + 1;
 
-        let curYear = Number((appData && appData.snapshotDate && appData.snapshotDate.slice(0, 4)) || new Date().getFullYear()) || 2026;
+        const baseYear = Number((appData && appData.snapshotDate && appData.snapshotDate.slice(0, 4)) || new Date().getFullYear()) || 2026;
+        let curYear = baseYear;
         let prevMonth = null;
         let seenJan = false;
 
-        // Detect leading Dec 2025 columns (e.g. col 2 = 31 / Tháng 12 before Tháng 1)
+        // Detect leading Dec (baseYear - 1) columns (e.g. col 2 = 31 / Tháng 12 before Tháng 1)
         const parsedRawCols = [];
         for (let c = 0; c < Math.max(dayRow.length, monRow.length); c++) {
           const dStr = (dayRow[c] || '').trim();
@@ -1932,10 +1933,10 @@
           }
         }
 
-        // If first column is month 12 and followed shortly by month 1, those leading month-12 cols are 2025
-        if (parsedRawCols.length > 15 && parsedRawCols[0].m === 12 && parsedRawCols[parsedRawCols.length - 1].m >= 6) {
+        // Always treat leading Tháng 12 followed shortly by Tháng 1 as (baseYear - 1), regardless of trailing Jan (baseYear + 1) columns
+        if (parsedRawCols.length > 15 && parsedRawCols[0].m === 12) {
           const hasEarlyJan = parsedRawCols.slice(1, 10).some(x => x.m === 1);
-          if (hasEarlyJan) curYear = 2025;
+          if (hasEarlyJan) curYear = baseYear - 1;
         }
 
         for (const item of parsedRawCols) {
@@ -2092,6 +2093,11 @@
             const matched = appData.employees.find(e => e.code && e.code === prevSelected.code) ||
                             appData.employees.find(e => normalizeVN(e.name) === normalizeVN(prevSelected.name));
             if (matched) state.selectedEmpId = matched.id;
+          }
+          if (state.modalPickedEmpCode || state.modalPickedEmpName) {
+            const mPicked = (state.modalPickedEmpCode ? appData.employees.find(e => e.code && e.code === state.modalPickedEmpCode) : null) ||
+                            (state.modalPickedEmpName ? appData.employees.find(e => normalizeVN(e.name) === normalizeVN(state.modalPickedEmpName)) : null);
+            if (mPicked) state.modalPickedEmpId = mPicked.id;
           }
 
           state.isLiveSynced = true;
@@ -3211,14 +3217,21 @@
       const pickedEl = document.getElementById('modalEmpPicked');
       if (isFirstVisit) {
         state.modalPickedEmpId = null;
+        state.modalPickedEmpCode = '';
+        state.modalPickedEmpName = '';
         if (inp) inp.value = '';
         if (centerSel) centerSel.value = 'TW_IHOS';
+        if (typeof setModalCenterBtn === 'function') setModalCenterBtn('TW_IHOS', true);
         if (pickedEl) pickedEl.textContent = 'Vui lòng chọn tên của bạn trong danh sách bên dưới';
       } else {
         const emp = getSelectedEmployee();
         state.modalPickedEmpId = emp ? emp.id : null;
+        state.modalPickedEmpCode = emp ? (emp.code || '') : '';
+        state.modalPickedEmpName = emp ? (emp.name || '') : '';
         if (inp) inp.value = emp ? `${emp.name}${emp.code ? ' (' + emp.code + ')' : ''}` : '';
-        if (centerSel) centerSel.value = (emp && emp.sheet) ? emp.sheet : 'TW_IHOS';
+        const targetCenter = (emp && emp.sheet) ? emp.sheet : 'TW_IHOS';
+        if (centerSel) centerSel.value = targetCenter;
+        if (typeof setModalCenterBtn === 'function') setModalCenterBtn(targetCenter, true);
         if (pickedEl) pickedEl.textContent = emp ? `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}` : '';
       }
       renderOnboardingSuggestions();
@@ -3237,9 +3250,21 @@
     }
 
     function saveOnboardingProfile() {
-      const center = document.getElementById('modalCenterSelect').value;
-      const emp = appData.employees.find(e => e.id === state.modalPickedEmpId) || getSelectedEmployee();
+      const centerSel = document.getElementById('modalCenterSelect');
+      let center = centerSel ? centerSel.value : 'TW_IHOS';
+      const typedRaw = (document.getElementById('modalEmpInput')?.value || '').trim();
+      const typedNorm = normalizeVN(typedRaw.replace(/\([^)]*\)/g, ' ').trim());
+
+      // Match robustly across live-sync ID changes (id -> code -> name -> typed query)
+      let emp = appData.employees.find(e => state.modalPickedEmpId && e.id === state.modalPickedEmpId)
+        || (state.modalPickedEmpCode ? appData.employees.find(e => e.code && e.code === state.modalPickedEmpCode) : null)
+        || (state.modalPickedEmpName ? appData.employees.find(e => normalizeVN(e.name) === normalizeVN(state.modalPickedEmpName)) : null)
+        || (typedNorm ? appData.employees.find(e => normalizeVN(e.name) === typedNorm || (e.code && normalizeVN(e.code) === typedNorm)) : null)
+        || (typedNorm ? appData.employees.find(e => normalizeVN(e.name).includes(typedNorm) || (e.code && normalizeVN(e.code).includes(typedNorm))) : null)
+        || getSelectedEmployee();
+
       if (emp) {
+        center = emp.sheet || center;
         state.selectedEmpId = emp.id;
         state.centerFilter = center;
         state.teamCenter = center;
@@ -3252,7 +3277,7 @@
       closeOnboardingModal();
       setCenterFilter(center);
       selectEmployee(state.selectedEmpId);
-      showToast('Đã lưu nhân sự & trung tâm mặc định');
+      showToast(emp ? `Đã lưu mặc định: ${emp.name}` : 'Đã lưu nhân sự & trung tâm mặc định');
     }
 
 
@@ -4010,7 +4035,7 @@
       btn.textContent = isFormal ? 'Sếp có ở nhà không?' : 'Lịch công tác chị Thủy';
     }
 
-    function setModalCenterBtn(center) {
+    function setModalCenterBtn(center, skipRender = false) {
       const sel = document.getElementById('modalCenterSelect');
       if (sel) sel.value = center;
       ['TW_IHOS', 'HCSN'].forEach(c => {
@@ -4022,7 +4047,7 @@
           b.className = 'min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-brand/40 transition-all';
         }
       });
-      renderOnboardingSuggestions();
+      if (!skipRender) renderOnboardingSuggestions();
     }
 
     // ==================== TÁCH LUỒNG BẬT THÔNG BÁO (THEO MÔ HÌNH FOGG B=MAP) ====================
@@ -4149,8 +4174,11 @@
       const emp = appData.employees.find(e => e.id === empId);
       if (!emp) return;
       state.modalPickedEmpId = emp.id;
+      state.modalPickedEmpCode = emp.code || '';
+      state.modalPickedEmpName = emp.name || '';
       document.getElementById('modalEmpInput').value = `${emp.name}${emp.code ? ' (' + emp.code + ')' : ''}`;
       document.getElementById('modalCenterSelect').value = emp.sheet;
+      if (typeof setModalCenterBtn === 'function') setModalCenterBtn(emp.sheet, true);
       document.getElementById('modalEmpPicked').textContent = `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}`;
       document.getElementById('modalEmpSuggestions').innerHTML = '';
     }
