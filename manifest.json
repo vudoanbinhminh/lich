@@ -41,5 +41,12 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://vudoanbinhminh.id.vn/lich/manifest.json"
+    }
+  ],
+  "prefer_related_applications": false
 }

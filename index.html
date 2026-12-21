@@ -2358,6 +2358,7 @@
     }
 
     function initPwaSupport() {
+      detectInstalledRelatedApps();
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
       syncNotifBanner();
       if (isStandalone) {
@@ -2371,6 +2372,7 @@
       });
 
       window.addEventListener('appinstalled', () => {
+        markPwaInstalled(); renderNotifyUI();
         state.deferredPrompt = null;
         document.getElementById('pwaPriorityBanner').classList.add('hidden');
         if (document.getElementById('btnHeaderPwaLabel')) document.getElementById('btnHeaderPwaLabel').textContent = 'Đã cài PWA';
@@ -2436,9 +2438,19 @@
     const NOTIFY_GUIDE_KEY = 'lth_v4_notify_guide';
     function isIOSDevice() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
     function isStandaloneApp() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+    const PWA_INSTALLED_KEY = 'lth_v4_pwa_installed';
+    function pwaInstalledFlag() { try { return localStorage.getItem(PWA_INSTALLED_KEY) === '1'; } catch (e) { return false; } }
+    function markPwaInstalled() { try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (e) {} }
+    function detectInstalledRelatedApps() {
+      try {
+        if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(a => { if (a && a.length) { markPwaInstalled(); renderNotifyUI(); } }).catch(() => {});
+      } catch (e) {}
+    }
     function notifyState() {
       const sup = 'Notification' in window;
-      return { sup, perm: sup ? Notification.permission : 'unsupported', standalone: isStandaloneApp(), ios: isIOSDevice() };
+      const standalone = isStandaloneApp();
+      if (standalone) markPwaInstalled();
+      return { sup, perm: sup ? Notification.permission : 'unsupported', standalone, ios: isIOSDevice(), installed: standalone || pwaInstalledFlag() };
     }
     function notifyStepsHTML() {
       const s = notifyState(), emp = getSelectedEmployee();
@@ -2459,7 +2471,7 @@
           on || s.perm === 'denied' ? '' : btn('Bật thông báo', 'enableNotifyStep()'));
         const canTest = !!emp && emp.code === 'vdbminh';
         if (canTest) html += row(2, false, 'Thử nhận một thông báo', on ? 'Bấm để máy gửi thử một thông báo cho bạn.' : 'Làm sau khi đã bật ở bước 1.', on ? btn('Gửi thử', 'sendTestNotification()', false) : '');
-        if (!s.standalone) html += installRow(canTest ? 3 : 2, false);
+        if (!s.installed) html += installRow(canTest ? 3 : 2, false);
       }
       return html + '</ol>';
     }
