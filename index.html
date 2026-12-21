@@ -19,6 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.css" />
   <style>
+    #view-scoring.locked > :not(#scoreGate) { display: none !important; }
     * { box-sizing: border-box; }
     body {
       background: linear-gradient(180deg, #E8EBF5 0%, #F0F2F9 100%);
@@ -939,6 +940,21 @@
 
       <!-- ==================== VIEW 5: SIMPLIFIED MONTHLY SCORING & 2026 HISTORY ==================== -->
       <section id="view-scoring" class="hidden space-y-4">
+        <form id="scoreGate" onsubmit="event.preventDefault();submitScoreGate()" class="hidden max-w-md mx-auto bg-white rounded-[28px] border border-slate-100 shadow-card p-6 sm:p-7 space-y-4 text-center">
+          <div class="mx-auto w-12 h-12 rounded-2xl bg-brandSoft text-brand flex items-center justify-center">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          </div>
+          <div>
+            <h2 class="text-lg font-extrabold text-ink">Bảng điểm TW – ĐH được bảo vệ</h2>
+            <p class="text-xs text-slate-500 mt-1">Trả lời câu hỏi bảo mật để mở khoá.</p>
+          </div>
+          <div>
+            <label for="scoreGateInput" class="block text-sm font-bold text-ink text-left mb-1.5">Người xinh đẹp nhất trung tâm? <span class="font-semibold text-slate-500">(đầy đủ họ tên)</span></label>
+            <input id="scoreGateInput" type="password" autocomplete="off" placeholder="Nhập câu trả lời" class="w-full px-4 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 focus:border-brand focus:bg-white focus:outline-none text-sm font-medium" />
+            <div id="scoreGateMsg" role="alert" class="text-xs font-bold text-rose-600 mt-1.5 min-h-[16px] text-left"></div>
+          </div>
+          <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand hover:bg-brandLight text-white text-sm font-extrabold shadow-glow transition-colors">Mở khoá</button>
+        </form>
         <div class="bg-panel rounded-[24px] p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-3 shadow-card">
           <div>
             <div class="flex items-center gap-2">
@@ -2406,6 +2422,7 @@
         }
       });
       if (tab === 'team') renderTeamMatrix();
+      if (tab === 'scoring') applyScoreGate();
       if (tab === 'zoom') { renderZoomView(); if (zoomLoadState === 'idle' || zoomLoadState === 'error') loadZoomAccounts(); }
       if (tab === 'scoring') renderScoringView();
       if (tab === 'alerts') {
@@ -3158,12 +3175,20 @@
     }
 
     // ==================== ONBOARDING MODAL ====================
+    function modalEmpLabel(emp) { return emp ? `${emp.name}${emp.code ? ' (' + emp.code + ')' : ''}` : ''; }
+    function clearModalPick(msg) {
+      state.modalPickedEmpId = null; state.modalPickedEmpCode = ''; state.modalPickedEmpName = '';
+      const pe = document.getElementById('modalEmpPicked'); if (pe) pe.textContent = msg || '';
+    }
     function renderOnboardingSuggestions() {
       const box = document.getElementById('modalEmpSuggestions');
       const inp = document.getElementById('modalEmpInput');
       const centerSel = document.getElementById('modalCenterSelect');
       if (!box || !inp) return;
-      const q = normalizeVN(inp.value.trim());
+      // Ô đang hiện đúng nhãn người đã chọn -> coi như chưa gõ gì, hiện cả danh sách để chọn người khác
+      const pickedEmp = state.modalPickedEmpId ? appData.employees.find(e => e.id === state.modalPickedEmpId) : null;
+      const showingPicked = !!pickedEmp && inp.value.trim() === modalEmpLabel(pickedEmp);
+      const q = showingPicked ? '' : normalizeVN(inp.value.trim());
       const center = centerSel ? centerSel.value : 'TW_IHOS';
       let list = appData.employees;
       if (q) {
@@ -3175,7 +3200,7 @@
         box.innerHTML = '<div class="px-3 py-3 rounded-xl bg-slate-50 text-xs font-semibold text-slate-500 text-center">Không tìm thấy nhân sự phù hợp. Thử gõ mã cán bộ (vd: vdbminh).</div>';
         return;
       }
-      box.innerHTML = list.slice(0, 25).map(emp => {
+      box.innerHTML = list.slice(0, 60).map(emp => {
         const active = state.modalPickedEmpId === emp.id;
         return `<button type="button" onclick="pickModalEmp('${emp.id.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-xl border ${active ? 'bg-brandSoft border-brand text-brand' : 'bg-slate-50 border-slate-100 hover:bg-brandSoft/60'} text-xs font-semibold flex justify-between items-center transition-colors">
           <span>${escapeHtml(emp.name)} <span class="text-slate-400 font-normal">(${emp.code || ''})</span></span>
@@ -3355,6 +3380,35 @@
     function submitAccessCode() {
       const el = document.getElementById('accessCodeInput'); if (!el || !el.value.trim()) return;
       setAccessCode(el.value); zoomLoadState = 'idle'; loadZoomAccounts();
+    }
+
+    // ==================== CỔNG BẢO VỆ BẢNG ĐIỂM ====================
+    // Khoá giao diện bằng câu hỏi bảo mật (chỉ lưu mã băm, không lưu đáp án thô). Nhớ 24 giờ trên thiết bị.
+    const SCORE_GATE_HASH = '2d423d51dbc4aa84c69b42b72dfa546bc547adef7b7f17e41b7f72f7d93e5461';
+    const SCORE_GATE_KEY = 'lth_v4_score_unlock';
+    function isScoreUnlocked() {
+      try { const t = Number(localStorage.getItem(SCORE_GATE_KEY) || 0); return t > 0 && Date.now() - t < 24 * 3600 * 1000; } catch (e) { return false; }
+    }
+    function applyScoreGate() {
+      const v = document.getElementById('view-scoring'), g = document.getElementById('scoreGate');
+      if (!v || !g) return;
+      const locked = !isScoreUnlocked();
+      v.classList.toggle('locked', locked);
+      g.classList.toggle('hidden', !locked);
+      if (locked) setTimeout(() => { const i = document.getElementById('scoreGateInput'); if (i && state.activeTab === 'scoring') i.focus(); }, 80);
+    }
+    async function submitScoreGate() {
+      const inp = document.getElementById('scoreGateInput'), msg = document.getElementById('scoreGateMsg');
+      const norm = normalizeVN(inp.value).replace(/\s+/g, ' ');
+      let hex = '';
+      try {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+        hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) { msg.textContent = 'Trình duyệt không hỗ trợ kiểm tra, hãy mở bằng HTTPS.'; return; }
+      if (hex === SCORE_GATE_HASH) {
+        try { localStorage.setItem(SCORE_GATE_KEY, String(Date.now())); } catch (e) {}
+        inp.value = ''; msg.textContent = ''; applyScoreGate();
+      } else { msg.textContent = 'Chưa đúng, thử lại nhé.'; inp.select(); }
     }
 
     function getAppsScriptUrl() {
@@ -4069,7 +4123,14 @@
           b.className = 'min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-brand/40 transition-all';
         }
       });
-      if (!skipRender) renderOnboardingSuggestions();
+      if (!skipRender) {
+        const cur = state.modalPickedEmpId ? appData.employees.find(e => e.id === state.modalPickedEmpId) : null;
+        if (cur && cur.sheet !== center) {
+          clearModalPick('Chọn một người trong danh sách bên dưới');
+          const inp = document.getElementById('modalEmpInput'); if (inp) inp.value = '';
+        }
+        renderOnboardingSuggestions();
+      }
     }
 
     // ==================== TÁCH LUỒNG BẬT THÔNG BÁO (THEO MÔ HÌNH FOGG B=MAP) ====================
@@ -4123,7 +4184,13 @@
 
       // Unified Modal search event (đồng bộ cùng renderOnboardingSuggestions)
       const modalInp = document.getElementById('modalEmpInput');
-      modalInp.addEventListener('input', () => renderOnboardingSuggestions());
+      modalInp.addEventListener('input', () => {
+        // Gõ khác nhãn đã chọn => bỏ lựa chọn cũ để lưu đúng người đang gõ
+        const cur = state.modalPickedEmpId ? appData.employees.find(e => e.id === state.modalPickedEmpId) : null;
+        if (cur && modalInp.value.trim() !== modalEmpLabel(cur)) clearModalPick('Chọn một người trong danh sách bên dưới');
+        renderOnboardingSuggestions();
+      });
+      modalInp.addEventListener('focus', () => { if (modalInp.value) modalInp.select(); });
 
       // Phát hiện trình duyệt nhúng Zalo/Messenger trên điện thoại
       const ua = navigator.userAgent || '';
@@ -4202,7 +4269,7 @@
       document.getElementById('modalCenterSelect').value = emp.sheet;
       if (typeof setModalCenterBtn === 'function') setModalCenterBtn(emp.sheet, true);
       document.getElementById('modalEmpPicked').textContent = `Đã chọn: ${emp.name} · ${emp.sheet === 'TW_IHOS' ? 'TW - ĐH' : emp.team}`;
-      document.getElementById('modalEmpSuggestions').innerHTML = '';
+      renderOnboardingSuggestions();
     }
 
 
