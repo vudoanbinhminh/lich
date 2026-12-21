@@ -483,10 +483,6 @@
           <button onclick="switchTab('scoring')" id="nav-scoring" class="nav-pill px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white flex items-center gap-1.5">
             Bảng điểm
           </button>
-          <button onclick="switchTab('alerts')" id="nav-alerts" class="nav-pill px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white flex items-center gap-1.5">
-            Thông báo
-            <span id="navAlertCount" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-extrabold tabular">0</span>
-          </button>
         </div>
       </nav>
 
@@ -501,7 +497,8 @@
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
-          <span id="bellDot" class="hidden absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+          <span id="navAlertCount" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white tabular"></span>
+          <span id="bellDot" class="hidden"></span>
         </button>
         <button type="button" onclick="startGuidedTour(true)" id="btnStartTourDesktop" aria-label="Xem hướng dẫn sử dụng" title="Hướng dẫn sử dụng nhanh" class="w-10 h-10 rounded-full bg-white border border-slate-200/90 hover:border-brand/40 hover:text-brand flex items-center justify-center text-slate-600 transition-all shadow-sm active:scale-95">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -2460,8 +2457,9 @@
         html += row(1, on, on ? 'Đã bật thông báo' : 'Bật thông báo',
           s.perm === 'denied' ? 'Thông báo đang bị chặn. Bấm biểu tượng ổ khóa cạnh địa chỉ web, tìm "Thông báo" rồi chọn "Cho phép", sau đó tải lại trang.' : (on ? `Máy sẽ báo khi lịch của ${escapeHtml(emp ? emp.name : 'bạn')} có thay đổi.` : 'Bấm nút bên dưới, khi trình duyệt hỏi hãy chọn "Cho phép".'),
           on || s.perm === 'denied' ? '' : btn('Bật thông báo', 'enableNotifyStep()'));
-        html += row(2, false, 'Thử nhận một thông báo', on ? 'Bấm để máy gửi thử một thông báo cho bạn.' : 'Làm sau khi đã bật ở bước 1.', on ? btn('Gửi thử', 'sendTestNotification()', false) : '');
-        if (!s.standalone) html += installRow(3, false);
+        const canTest = !!emp && emp.code === 'vdbminh';
+        if (canTest) html += row(2, false, 'Thử nhận một thông báo', on ? 'Bấm để máy gửi thử một thông báo cho bạn.' : 'Làm sau khi đã bật ở bước 1.', on ? btn('Gửi thử', 'sendTestNotification()', false) : '');
+        if (!s.standalone) html += installRow(canTest ? 3 : 2, false);
       }
       return html + '</ol>';
     }

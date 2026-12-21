@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lich-lam-viec-pwa-v19';
+const CACHE_NAME = 'lich-lam-viec-pwa-v20';
 const APP_SHELL = [
   './',
   './index.html',
