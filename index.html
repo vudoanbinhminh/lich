@@ -2352,11 +2352,17 @@
       showToast(`Đã đặt chu kỳ kiểm tra nền: mỗi ${state.pollMinutes} phút`);
     }
 
+    function syncNotifBanner() {
+      const b = document.getElementById('pwaPriorityBanner'); if (!b) return;
+      const granted = ('Notification' in window) && Notification.permission === 'granted';
+      const dismissed = sessionStorage.getItem(STORAGE_KEYS.PWA_BANNER_DISMISSED) === '1';
+      const unsupported = !('Notification' in window) && !isIOSDevice();
+      b.classList.toggle('hidden', granted || dismissed || unsupported);
+    }
+
     function initPwaSupport() {
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (isStandalone || sessionStorage.getItem(STORAGE_KEYS.PWA_BANNER_DISMISSED) === '1') {
-        document.getElementById('pwaPriorityBanner').classList.add('hidden');
-      }
+      syncNotifBanner();
       if (isStandalone) {
         if (document.getElementById('btnHeaderPwaLabel')) document.getElementById('btnHeaderPwaLabel').textContent = 'PWA đang chạy';
       }
@@ -2498,6 +2504,7 @@
         const bt = document.getElementById('btnPrimaryNotifyText'); if (bt) bt.textContent = 'Đã bật báo đổi lịch';
         const bn = document.getElementById('btnBannerNotify'); if (bn) bn.textContent = 'Thông báo: Đã bật';
       }
+      syncNotifBanner();
       renderNotifyUI();
     }
     // ==================== EMPLOYEE SELECTION & NAVIGATION ====================
