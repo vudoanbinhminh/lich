@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lich-lam-viec-pwa-v15';
+const CACHE_NAME = 'lich-lam-viec-pwa-v16';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,6 +38,9 @@ self.addEventListener('fetch', (event) => {
   } catch (_) {
     return;
   }
+
+  // API thông báo đẩy: không bao giờ cache
+  if (reqUrl.pathname.startsWith('/push/')) return;
 
   // Luôn lấy dữ liệu trực tiếp từ Google Sheets & Apps Script (Network-Only, không cache)
   if (reqUrl.hostname.endsWith('google.com') || reqUrl.hostname.endsWith('googleusercontent.com')) {
@@ -110,4 +113,29 @@ self.addEventListener('periodicsync', (event) => {
       })
     );
   }
+});
+
+// ==================== WEB PUSH ====================
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let items = [];
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      if (sub) {
+        const r = await fetch('/push/pending?h=' + (await sha256hex(sub.endpoint)), { cache: 'no-store' });
+        items = ((await r.json()).items) || [];
+      }
+    } catch (_) {}
+    if (!items.length) items = [{ title: 'Lịch làm việc', body: 'Có cập nhật lịch mới. Mở ứng dụng để xem.', tag: 'lich-generic' }];
+    for (const it of items.slice(0, 5)) {
+      await self.registration.showNotification(it.title, {
+        body: it.body, tag: it.tag || 'lich', renotify: true, lang: 'vi',
+        icon: './icon-192.png', badge: './icon-192.png', data: { url: './index.html?source=push' }
+      });
+    }
+  })());
 });

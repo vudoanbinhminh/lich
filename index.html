@@ -2245,6 +2245,7 @@
       const perm = await Notification.requestPermission();
       updatePwaDiagnostics();
       if (perm === 'granted') {
+        pushSyncSubscription(true).then(ok => { if (showFeedback && ok) showToast('Đã bật thông báo đẩy: máy báo ngay cả khi bạn đóng app'); });
         if (showFeedback) {
           showToast('Đã bật thông báo đổi lịch tự động!');
           dispatchOsNotification(
@@ -2257,11 +2258,47 @@
       }
     }
 
-    function sendTestNotification() {
+    // ==================== WEB PUSH (nhận thông báo kể cả khi đóng app) ====================
+    const PUSH_BASE = '/push', PUSH_SYNC_KEY = 'lth_v4_push_sync';
+    function urlB64ToU8(b64) {
+      const pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(raw, c => c.charCodeAt(0));
+    }
+    async function pushSyncSubscription(force = false) {
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return false;
+        const emp = getSelectedEmployee(); if (!emp) return false;
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          const k = (await (await fetch(PUSH_BASE + '/key', { cache: 'no-store' })).json()).key;
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(k) });
+        }
+        const sig = sub.endpoint.slice(-24) + '|' + emp.name + '|' + emp.sheet;
+        let last = null; try { last = JSON.parse(localStorage.getItem(PUSH_SYNC_KEY) || 'null'); } catch (e) {}
+        if (!force && last && last.sig === sig && Date.now() - last.t < 7 * 864e5) return true;
+        const r = await fetch(PUSH_BASE + '/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, name: emp.name, sheet: emp.sheet }) });
+        if (!r.ok) return false;
+        try { localStorage.setItem(PUSH_SYNC_KEY, JSON.stringify({ sig, t: Date.now() })); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    let _pushSyncTimer = null;
+    function schedulePushSync() { clearTimeout(_pushSyncTimer); _pushSyncTimer = setTimeout(() => pushSyncSubscription(false), 1200); }
+
+    async function sendTestNotification() {
       if (!('Notification' in window)) return showToast('Trình duyệt không hỗ trợ Notification');
       if (Notification.permission !== 'granted') {
         requestNotificationPermission(true);
         return;
+      }
+      if (await pushSyncSubscription(true)) {
+        try {
+          const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+          const r = await fetch(PUSH_BASE + '/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+          if (r.ok) return showToast('Đã gửi thông báo thử qua máy chủ, vài giây nữa sẽ hiện trên máy');
+          if (r.status === 429) return showToast('Vừa thử xong, đợi 1 phút rồi thử lại nhé');
+        } catch (e) {}
       }
       const emp = getSelectedEmployee();
       dispatchOsNotification(
@@ -2527,6 +2564,7 @@
       if (state.activeTab === 'zoom') renderZoomView();
       if (state.activeTab === 'alerts') renderAlertsView();
       applyScoreHcsn();
+      schedulePushSync();
     }
 
     function clearSearchInput() {
@@ -4336,6 +4374,7 @@
       safeRefreshCustomSelects();
       startBackgroundHeartbeat();
       syncFromGoogleSheets(false);
+      setTimeout(() => pushSyncSubscription(false), 4000);
 
       // Show onboarding modal on first visit when no profile has been saved yet
       if (!savedProfile) {
