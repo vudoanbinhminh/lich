@@ -9,6 +9,10 @@
  */
 
 const SCORE_SPREADSHEET_ID = '1HDSlLOR_62Dc-072F6XtO-NXPyhS45GhIGQYyLqW_yg';
+// Sheet RIÊNG TƯ chứa tài khoản Zoom (tab đầu tiên, dòng 1 là tiêu đề):
+// STT | Email | Phòng ban | Người phụ trách | Mật khẩu | Nhóm | Meeting ID | Passcode | Trạng thái
+const ZOOM_SPREADSHEET_ID = '1c8eW_HqSeET0ZxWUvrEcHobV3Yo21NNJVCh7KbmVsa0';
+// Mã truy cập đặt trong: Project Settings > Script Properties > thêm ACCESS_CODE (KHÔNG ghi trong code).
 const ALLOWED_GROUPS = { IHOS: true, TW: true };
 const MAX_ENTRIES_PER_REQUEST = 100;
 const MAX_POINTS_PER_ENTRY = 50;
@@ -23,6 +27,54 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  let payload;
+  try {
+    payload = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
+  } catch (err) {
+    return jsonOut({ ok: false, error: 'Dữ liệu gửi lên không hợp lệ.' });
+  }
+  const auth = checkAccessCode_(payload && payload.code);
+  if (!auth.ok) return jsonOut(auth);
+  if (payload.action === 'zoom') return jsonOut(readZoomAccounts_());
+  return scorePost_(e);
+}
+
+function checkAccessCode_(code) {
+  const real = PropertiesService.getScriptProperties().getProperty('ACCESS_CODE');
+  if (!real) return { ok: false, error: 'Chưa đặt ACCESS_CODE trong Script Properties.' };
+  const given = String(code || '');
+  let diff = given.length ^ real.length;           // so sánh không dừng sớm
+  for (let i = 0; i < real.length; i++) diff |= (given.charCodeAt(i) || 0) ^ real.charCodeAt(i);
+  if (diff !== 0) {
+    Utilities.sleep(1500);                         // làm chậm dò mã
+    return { ok: false, needCode: true, error: 'Sai mã truy cập.' };
+  }
+  return { ok: true };
+}
+
+function readZoomAccounts_() {
+  const sheet = SpreadsheetApp.openById(ZOOM_SPREADSHEET_ID).getSheets()[0];
+  const rows = sheet.getDataRange().getDisplayValues();
+  const accounts = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const email = String(row[1] || '').trim();
+    if (!email || email.indexOf('@') < 0) continue;
+    accounts.push({
+      email: email,
+      dept: String(row[2] || '').trim(),
+      owner: String(row[3] || '').trim(),
+      password: String(row[4] || '').trim(),
+      group: String(row[5] || '').trim(),
+      meetingId: String(row[6] || '').trim(),
+      passcode: String(row[7] || '').trim(),
+      status: String(row[8] || 'Hoạt động').trim()
+    });
+  }
+  return { ok: true, accounts: accounts };
+}
+
+function scorePost_(e) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(25000);
