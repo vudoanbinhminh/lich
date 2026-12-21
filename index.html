@@ -19,6 +19,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.css" />
   <style>
+    #bellPanel { position: fixed; z-index: 60; background: #fff; box-shadow: 0 24px 60px -12px rgba(15,23,42,.35); border: 1px solid #e2e8f0; display: none; flex-direction: column; overflow: hidden; }
+    #bellPanel.open { display: flex; }
+    #bellBackdrop { position: fixed; inset: 0; z-index: 59; display: none; }
+    #bellBackdrop.open { display: block; }
+    @media (min-width: 640px) { #bellPanel { top: 72px; right: 16px; width: 420px; max-height: calc(100vh - 92px); border-radius: 24px; } }
+    @media (max-width: 639px) { #bellBackdrop.open { background: rgba(15,23,42,.4); } #bellPanel { left: 0; right: 0; bottom: 0; max-height: 88vh; border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom); } }
     html { scroll-behavior: smooth; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(91,75,255,.45) transparent; -webkit-text-size-adjust: 100%; }
     body { overscroll-behavior-y: none; }
     a, button, [role="button"], input, select, label, summary { touch-action: manipulation; }
@@ -491,7 +497,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
-        <button onclick="switchTab('alerts')" title="Trung tâm thông báo tự động" class="relative w-10 h-10 rounded-full bg-white border border-slate-200/90 hover:border-brand/40 hover:text-brand flex items-center justify-center text-slate-600 transition-all shadow-sm">
+        <button onclick="toggleBellPanel()" id="bellBtn" aria-haspopup="dialog" title="Thông báo" aria-label="Mở thông báo" class="relative w-10 h-10 rounded-full bg-white border border-slate-200/90 hover:border-brand/40 hover:text-brand flex items-center justify-center text-slate-600 transition-all shadow-sm">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
@@ -1144,77 +1150,7 @@
       </section>
 
       <!-- ==================== VIEW 4: NOTIFICATIONS & PWA BACKGROUND ENGINE ==================== -->
-      <section id="view-alerts" class="hidden space-y-5">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- PWA & Minimized Background Compatibility Card -->
-          <div class="lg:col-span-5 bg-panel rounded-[26px] p-6 text-white shadow-card flex flex-col justify-between space-y-5">
-            <div>
-              <span class="px-3 py-1 rounded-full bg-brand/30 text-indigo-200 text-xs font-bold border border-brand/40">Thông báo tự động</span>
-              <h2 class="text-xl font-extrabold mt-3">Bật thông báo trên thiết bị</h2>
-              <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                Ứng dụng tự động thông báo khi bạn được phân lịch làm việc mới hoặc có thay đổi lịch công tác ngay cả khi không mở trang.
-              </p>
-
-              <!-- Live Diagnostic Chips -->
-              <div class="mt-4 space-y-2 text-xs">
-                <div class="flex items-center justify-between bg-panelCard px-3.5 py-2.5 rounded-xl">
-                  <span class="text-slate-300">Chế độ nhận thông báo nền</span>
-                  <span id="diagPwaMode" class="font-bold text-amber-300">Đang mở trên trình duyệt</span>
-                </div>
-                <div class="flex items-center justify-between bg-panelCard px-3.5 py-2.5 rounded-xl">
-                  <span class="text-slate-300">Quyền thông báo hệ thống</span>
-                  <span id="diagNotifPerm" class="font-bold text-amber-300">Chưa bật</span>
-                </div>
-                <div class="flex items-center justify-between bg-panelCard px-3.5 py-2.5 rounded-xl">
-                  <span class="text-slate-300">Service Worker & Web Worker nền</span>
-                  <span id="diagWorkerStatus" class="font-bold text-emerald-400">Sẵn sàng</span>
-                </div>
-                <div class="flex items-center justify-between bg-panelCard/60 px-3.5 py-2.5 rounded-xl opacity-55">
-                  <span class="text-slate-400">Đồng bộ trực tiếp Google Lịch (OAuth)</span>
-                  <span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-300 text-[10px] font-bold">Đang phát triển</span>
-                </div>
-                <div class="flex items-center justify-between bg-panelCard px-3.5 py-2.5 rounded-xl">
-                  <span class="text-slate-300">Chu kỳ kiểm tra (kèm Jitter 0–15s)</span>
-                  <select id="pollIntervalSelect" onchange="updatePollInterval(this.value)" class="bg-panel border border-white/15 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none">
-                    <option value="5">Mỗi 5 phút (Khuyên dùng)</option>
-                    <option value="10">Mỗi 10 phút</option>
-                    <option value="15">Mỗi 15 phút</option>
-                    <option value="30">Mỗi 30 phút</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              <button onclick="smartEnableNotifications()" class="flex-1 py-2.5 px-4 rounded-full bg-brand hover:bg-brandLight text-white text-xs font-extrabold transition-colors shadow-glow">
-                Bật thông báo ngay
-              </button>
-              <button onclick="sendTestNotification()" class="py-2.5 px-4 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors">
-                Gửi thử thông báo
-              </button>
-            </div>
-          </div>
-
-          <!-- Change Detection Log -->
-          <div class="lg:col-span-7 bg-white rounded-[26px] p-6 border border-slate-200/80 shadow-card flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
-              <div>
-                <h3 class="text-base font-extrabold text-ink">Lịch sử phát hiện phân công mới & thay đổi lịch</h3>
-                <p id="alertTrackingSub" class="text-xs text-slate-500 mt-0.5">Đang theo dõi thay đổi cho nhân sự mặc định của bạn.</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button onclick="syncFromGoogleSheets(true)" class="px-3.5 py-1.5 rounded-full bg-brandSoft text-brand hover:bg-brand hover:text-white text-xs font-bold transition-colors">
-                  Kiểm tra ngay
-                </button>
-                <button onclick="clearAlertLog()" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-bold transition-colors">
-                  Xóa lịch sử
-                </button>
-              </div>
-            </div>
-            <div id="alertLogList" class="mt-4 space-y-2.5 flex-1 max-h-[380px] overflow-y-auto custom-scroll"></div>
-          </div>
-        </div>
-      </section>
+      <section id="view-alerts" class="hidden"></section>
     </main>
   </div>
 
@@ -1283,6 +1219,54 @@
         <button onclick="saveOnboardingProfile()" class="px-6 py-2.5 rounded-full bg-brand hover:bg-brandLight text-white text-xs font-extrabold shadow-glow transition-all">
           Lưu & Xem lịch
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bellBackdrop" onclick="closeBellPanel()"></div>
+  <section id="bellPanel" role="dialog" aria-label="Thông báo">
+    <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
+      <h2 class="text-base font-extrabold text-ink">Thông báo</h2>
+      <button type="button" onclick="closeBellPanel()" aria-label="Đóng" class="min-w-[44px] min-h-[44px] -mr-2 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500">✕</button>
+    </div>
+    <div class="overflow-y-auto custom-scroll px-5 py-4 space-y-5">
+      <div id="notifySteps"></div>
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-ink">Lịch sử thay đổi lịch</h3>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="syncFromGoogleSheets(true)" class="min-h-[36px] px-3 rounded-full bg-brandSoft text-brand hover:bg-brand hover:text-white text-xs font-bold transition-colors">Kiểm tra ngay</button>
+            <button type="button" onclick="clearAlertLog()" class="min-h-[36px] px-3 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-bold transition-colors">Xóa</button>
+          </div>
+        </div>
+        <p id="alertTrackingSub" class="text-xs text-slate-500 mt-1"></p>
+        <div id="alertLogList" class="mt-3 space-y-2.5 max-h-[300px] overflow-y-auto custom-scroll"></div>
+      </div>
+      <details class="text-xs">
+        <summary class="cursor-pointer font-bold text-slate-500 min-h-[44px] flex items-center">Cài đặt nâng cao</summary>
+        <div class="flex items-center justify-between gap-3 pb-2">
+          <label for="pollIntervalSelect" class="text-slate-600">Tần suất kiểm tra lịch khi đang mở app</label>
+          <select id="pollIntervalSelect" onchange="updatePollInterval(this.value)" class="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-ink focus:outline-none">
+            <option value="5">Mỗi 5 phút</option>
+            <option value="10">Mỗi 10 phút</option>
+            <option value="15">Mỗi 15 phút</option>
+            <option value="30">Mỗi 30 phút</option>
+          </select>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div id="notifyGuideModal" role="dialog" aria-modal="true" aria-labelledby="notifyGuideTitle" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div>
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-brand">Chỉ mất 10 giây</span>
+        <h3 id="notifyGuideTitle" class="text-xl font-extrabold text-ink mt-1">Bật thông báo để không lỡ lịch</h3>
+        <p class="text-xs text-slate-600 mt-1">Khi bạn được phân công mới hoặc lịch bị đổi, điện thoại sẽ báo ngay, kể cả khi không mở app.</p>
+      </div>
+      <div id="notifyGuideBody"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeNotifyGuide()" id="notifyGuideLater" class="min-h-[44px] px-4 rounded-full text-xs font-bold text-slate-500 hover:bg-slate-100">Để sau</button>
       </div>
     </div>
   </div>
@@ -2244,6 +2228,7 @@
       }
       const perm = await Notification.requestPermission();
       updatePwaDiagnostics();
+      renderNotifyUI();
       if (perm === 'granted') {
         pushSyncSubscription(true).then(ok => { if (showFeedback && ok) showToast('Đã bật thông báo đẩy: máy báo ngay cả khi bạn đóng app'); });
         if (showFeedback) {
@@ -2444,46 +2429,84 @@
     function openPwaModal() { document.getElementById('pwaModal').classList.remove('hidden'); }
     function closePwaModal() { document.getElementById('pwaModal').classList.add('hidden'); }
 
-    function updatePwaDiagnostics() {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      const pwaEl = document.getElementById('diagPwaMode');
-      if (pwaEl) {
-        pwaEl.textContent = isStandalone ? 'Đang chạy ứng dụng độc lập' : 'Đang mở trên trình duyệt';
-        pwaEl.className = isStandalone ? 'font-bold text-emerald-400' : 'font-bold text-amber-300';
-      }
-      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-      const permEl = document.getElementById('diagNotifPerm');
-      const btnText = document.getElementById('btnPrimaryNotifyText');
-      if (permEl) {
-        if (perm === 'granted') {
-          permEl.textContent = 'Đã bật (Sẵn sàng)';
-          permEl.className = 'font-bold text-emerald-400';
-          if (btnText) btnText.textContent = 'Đã bật báo đổi lịch';
-          const bn = document.getElementById('btnBannerNotify');
-          if (bn) bn.textContent = 'Thông báo: Đã bật';
-        } else if (perm === 'denied') {
-          permEl.textContent = 'Đã bị chặn trong trình duyệt';
-          permEl.className = 'font-bold text-rose-400';
-        } else {
-          permEl.textContent = 'Chưa bật';
-          permEl.className = 'font-bold text-amber-300';
-        }
-      }
-      const workerEl = document.getElementById('diagWorkerStatus');
-      if (workerEl) {
-        const parts = [];
-        if (state.bgWorker) parts.push('Web Worker');
-        if (state.swRegistration) parts.push('Service Worker');
-        workerEl.textContent = parts.length ? parts.join(' + ') + ' hoạt động' : 'Sẵn sàng (HTTPS)';
-      }
+    // ==================== THÔNG BÁO: BẢNG CHUÔNG + HƯỚNG DẪN TỪNG BƯỚC ====================
+    const NOTIFY_GUIDE_KEY = 'lth_v4_notify_guide';
+    function isIOSDevice() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+    function isStandaloneApp() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+    function notifyState() {
+      const sup = 'Notification' in window;
+      return { sup, perm: sup ? Notification.permission : 'unsupported', standalone: isStandaloneApp(), ios: isIOSDevice() };
     }
+    function notifyStepsHTML() {
+      const s = notifyState(), emp = getSelectedEmployee();
+      const num = (n, ok) => `<span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${ok ? 'bg-emerald-500 text-white' : 'bg-brandSoft text-brand'}">${ok ? '✓' : n}</span>`;
+      const row = (n, ok, title, desc, action) => `<li class="flex gap-3 items-start rounded-2xl border ${ok ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50/60'} p-3.5">${num(n, ok)}<div class="min-w-0 flex-1"><div class="text-sm font-extrabold text-ink">${title}</div><p class="text-xs text-slate-600 mt-0.5 leading-relaxed">${desc}</p>${action ? `<div class="mt-2.5">${action}</div>` : ''}</div></li>`;
+      const btn = (label, fn, primary = true) => `<button type="button" onclick="${fn}" class="min-h-[44px] px-5 rounded-full text-xs font-extrabold transition-colors ${primary ? 'bg-brand hover:bg-brandLight text-white shadow-glow' : 'bg-white border border-slate-200 text-ink hover:bg-slate-50'}">${label}</button>`;
+      const installRow = (n, required) => row(n, s.standalone, 'Thêm app ra màn hình chính', required ? 'Bắt buộc trên iPhone: bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính", rồi mở app từ biểu tượng mới trên màn hình.' : 'Nên làm để nhận thông báo ổn định hơn. Nhấn nút rồi làm theo hướng dẫn.', s.standalone ? '' : btn(required ? 'Xem cách thêm' : 'Thêm ngay', 'triggerPwaInstall()', false));
+      let html = '<ol class="space-y-2.5">';
+      if (s.ios && !s.standalone) {
+        html += installRow(1, true);
+        html += row(2, false, 'Bật thông báo', 'Sau khi mở app từ màn hình chính, quay lại đây và bấm "Bật thông báo".', '');
+      } else if (!s.sup) {
+        html += row(1, false, 'Trình duyệt này chưa hỗ trợ thông báo', 'Hãy mở bằng Chrome, Edge hoặc Safari bản mới, hoặc cài app ra màn hình chính.', btn('Thêm app ra màn hình', 'triggerPwaInstall()', false));
+      } else {
+        const on = s.perm === 'granted';
+        html += row(1, on, on ? 'Đã bật thông báo' : 'Bật thông báo',
+          s.perm === 'denied' ? 'Thông báo đang bị chặn. Bấm biểu tượng ổ khóa cạnh địa chỉ web, tìm "Thông báo" rồi chọn "Cho phép", sau đó tải lại trang.' : (on ? `Máy sẽ báo khi lịch của ${escapeHtml(emp ? emp.name : 'bạn')} có thay đổi.` : 'Bấm nút bên dưới, khi trình duyệt hỏi hãy chọn "Cho phép".'),
+          on || s.perm === 'denied' ? '' : btn('Bật thông báo', 'enableNotifyStep()'));
+        html += row(2, false, 'Thử nhận một thông báo', on ? 'Bấm để máy gửi thử một thông báo cho bạn.' : 'Làm sau khi đã bật ở bước 1.', on ? btn('Gửi thử', 'sendTestNotification()', false) : '');
+        if (!s.standalone) html += installRow(3, false);
+      }
+      return html + '</ol>';
+    }
+    function renderNotifyUI() {
+      const a = document.getElementById('notifySteps'); if (a) a.innerHTML = notifyStepsHTML();
+      const g = document.getElementById('notifyGuideBody'); if (g) g.innerHTML = notifyStepsHTML();
+      const later = document.getElementById('notifyGuideLater'); if (later) later.textContent = notifyState().perm === 'granted' ? 'Xong' : 'Để sau';
+    }
+    async function enableNotifyStep() { await requestNotificationPermission(true); renderNotifyUI(); }
+    function openBellPanel() {
+      state.unreadAlerts = 0; updateAppBadge(0); updateAlertBadges();
+      renderAlertsView(); renderNotifyUI();
+      document.getElementById('bellPanel').classList.add('open'); document.getElementById('bellBackdrop').classList.add('open');
+      document.getElementById('bellBtn')?.setAttribute('aria-expanded', 'true');
+    }
+    function closeBellPanel() {
+      document.getElementById('bellPanel').classList.remove('open'); document.getElementById('bellBackdrop').classList.remove('open');
+      document.getElementById('bellBtn')?.setAttribute('aria-expanded', 'false');
+    }
+    function toggleBellPanel() { document.getElementById('bellPanel').classList.contains('open') ? closeBellPanel() : openBellPanel(); }
+    function openNotifyGuide() { closeBellPanel(); renderNotifyUI(); document.getElementById('notifyGuideModal').classList.remove('hidden'); }
+    function closeNotifyGuide() {
+      document.getElementById('notifyGuideModal').classList.add('hidden');
+      try { localStorage.setItem(NOTIFY_GUIDE_KEY, '1'); } catch (e) {}
+    }
+    function maybeShowNotifyGuide() {
+      try { if (localStorage.getItem(NOTIFY_GUIDE_KEY) === '1') return; } catch (e) {}
+      const s = notifyState();
+      if (s.perm === 'granted') { try { localStorage.setItem(NOTIFY_GUIDE_KEY, '1'); } catch (e) {} return; }
+      if (!s.sup && !s.ios) return;
+      const ob = document.getElementById('onboardingModal');
+      if ((ob && !ob.classList.contains('hidden')) || _tourActive) return;
+      openNotifyGuide();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBellPanel(); });
 
+    function updatePwaDiagnostics() {
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      if (perm === 'granted') {
+        const bt = document.getElementById('btnPrimaryNotifyText'); if (bt) bt.textContent = 'Đã bật báo đổi lịch';
+        const bn = document.getElementById('btnBannerNotify'); if (bn) bn.textContent = 'Thông báo: Đã bật';
+      }
+      renderNotifyUI();
+    }
     // ==================== EMPLOYEE SELECTION & NAVIGATION ====================
     function getSelectedEmployee() {
       return appData.employees.find(e => e.id === state.selectedEmpId) || appData.employees[0] || null;
     }
 
     function switchTab(tab) {
+      if (tab === 'alerts') { toggleBellPanel(); return; }
       state.activeTab = tab;
       ['personal', 'team', 'zoom', 'scoring', 'alerts'].forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
@@ -4257,19 +4280,10 @@
 
     // ==================== TÁCH LUỒNG BẬT THÔNG BÁO (THEO MÔ HÌNH FOGG B=MAP) ====================
     async function smartEnableNotifications() {
-      if ('Notification' in window && Notification.permission !== 'granted') {
-        await requestNotificationPermission(true);
-        return;
-      }
-      if (state.deferredPrompt) {
-        try {
-          state.deferredPrompt.prompt();
-          await state.deferredPrompt.userChoice;
-          state.deferredPrompt = null;
-          return;
-        } catch (e) {}
-      }
-      showToast('Thông báo đổi lịch đã được bật!');
+      const st = notifyState();
+      if (st.ios && !st.standalone) { openNotifyGuide(); return; }
+      if (st.sup && st.perm === 'default') { await requestNotificationPermission(true); renderNotifyUI(); return; }
+      openBellPanel();
     }
 
     // ==================== BOOTSTRAP ====================
@@ -4593,15 +4607,15 @@
         desc: 'Tự tính điểm theo quy chế 1/2 – 2/2, xem trước bảng điểm chi tiết và ghi thẳng vào Google Sheet. Lưu ý: hiện chỉ áp dụng cho cán bộ TW – ĐH; HCSN đang chờ cấu hình.'
       },
       {
-        desktopSelector: '#nav-alerts',
+        desktopSelector: '#bellBtn',
         mobileSelector: '#mob-nav-alerts',
-        title: 'Thông báo đổi lịch & Cài ứng dụng',
-        desc: 'Nhận cảnh báo tự động khi có lịch phân công mới hoặc thay đổi lịch. Bạn có thể mở lại hướng dẫn này bất kỳ lúc nào qua nút (?) trên thanh công cụ.'
+        title: 'Chuông thông báo',
+        desc: 'Bấm chuông để bật thông báo (làm theo từng bước) và xem lịch sử khi lịch của bạn thay đổi. Mở lại hướng dẫn này bất cứ lúc nào qua nút (?).'
       }
     ];
 
     function maybeAutoStartTour() {
-      if (localStorage.getItem(TOUR_STORAGE_KEY) === '1') return;
+      if (localStorage.getItem(TOUR_STORAGE_KEY) === '1') { setTimeout(maybeShowNotifyGuide, 900); return; }
       const onboarding = document.getElementById('onboardingModal');
       if (onboarding && !onboarding.classList.contains('hidden')) return;
       startGuidedTour(false);
@@ -4624,6 +4638,7 @@
       if (layer) layer.classList.add('hidden');
       const _ar = document.getElementById('tourArrow'); if (_ar) _ar.style.display = 'none';
       if (!skipped) showToast('Bạn đã hoàn thành hướng dẫn sử dụng!');
+      setTimeout(maybeShowNotifyGuide, 450);
     }
 
     function nextTourStep() {
