@@ -19,7 +19,32 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.css" />
   <style>
-    #view-scoring.locked > :not(#scoreGate) { display: none !important; }
+    html { scroll-behavior: smooth; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(91,75,255,.45) transparent; -webkit-text-size-adjust: 100%; }
+    body { overscroll-behavior-y: none; }
+    a, button, [role="button"], input, select, label, summary { touch-action: manipulation; }
+    .overflow-y-auto, .overflow-x-auto, .custom-scroll, .dark-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; scrollbar-width: thin; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.35); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; transition: background-color .2s; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(91,75,255,.6); background-clip: content-box; }
+    @keyframes syncPing { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.55); } 70% { box-shadow: 0 0 0 7px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+    @keyframes syncBlink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+    @keyframes syncOffPing { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); } 70% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+    .sync-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex: none; }
+    .sync-dot.ok { background: #10b981; animation: syncPing 2.2s ease-out infinite, pulseDot 2.2s ease-in-out infinite; }
+    .sync-dot.off { background: #ef4444; animation: syncOffPing 1.4s ease-out infinite, syncBlink 1.4s ease-in-out infinite; }
+    .sync-dot.stale { background: #f59e0b; }
+    .sync-dot.load { background: #f59e0b; animation: syncBlink 1s ease-in-out infinite; }
+    #syncStatusText.is-off { color: #dc2626; font-weight: 700; }
+    #tourArrow { position: fixed; z-index: 2147483000; width: 34px; height: 34px; pointer-events: none; display: none; color: #5B4BFF; filter: drop-shadow(0 2px 4px rgba(15,23,42,.35)); }
+    #tourArrow svg { width: 100%; height: 100%; display: block; }
+    #tourArrow.up { animation: tourBobUp 1s ease-in-out infinite; }
+    #tourArrow.down { animation: tourBobDown 1s ease-in-out infinite; }
+    @keyframes tourBobUp { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes tourBobDown { 0%,100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+    .tour-spotlight { animation: tourRing 1.6s ease-out infinite; }
+    @keyframes tourRing { 0% { outline: 2px solid rgba(91,75,255,.85); outline-offset: 2px; } 100% { outline: 2px solid rgba(91,75,255,0); outline-offset: 12px; } }
+    #view-scoring.hcsn-off > :not(#scoreHcsnNotice) { display: none !important; }
     * { box-sizing: border-box; }
     body {
       background: linear-gradient(180deg, #E8EBF5 0%, #F0F2F9 100%);
@@ -403,6 +428,7 @@
       }
     }
   </style>
+  <script src="./instant.js" defer></script>
   <!-- fflate lazy-loaded only on legacy browsers without DecompressionStream -->
 </head>
 <body class="p-0 sm:p-4 md:p-6">
@@ -428,7 +454,7 @@
             <span class="font-semibold text-brand/90">By Bình Minh</span>
             <span class="text-slate-300">•</span>
             <span class="flex items-center gap-1.5">
-              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="syncDot" class="sync-dot load" aria-hidden="true"></span>
               <button type="button" onclick="syncFromGoogleSheets(true)" id="syncStatusText" aria-live="polite" class="tabular hover:text-brand transition-colors text-left">Đang khởi tạo...</button>
             </span>
           </div>
@@ -850,7 +876,7 @@
       <section id="view-zoom" class="hidden space-y-5">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- Primary TW - ĐH Zoom Account Hero Card -->
-          <div class="lg:col-span-5 hero-indigo rounded-[26px] p-6 text-white shadow-glow flex flex-col justify-between">
+          <div id="twZoomHero" class="lg:col-span-5 hero-indigo rounded-[26px] p-6 text-white shadow-glow flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between">
                 <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-bold">Tài khoản Zoom chính · TW - ĐH</span>
@@ -891,14 +917,14 @@
           </div>
 
           <!-- 14-Day Zoom Conflict Radar -->
-          <div class="lg:col-span-7 bg-panel rounded-[26px] p-6 text-white shadow-card flex flex-col">
+          <div id="zoomRadarWrap" class="lg:col-span-7 bg-panel rounded-[26px] p-6 text-white shadow-card flex flex-col">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h3 class="text-base font-extrabold flex items-center gap-2">
                   <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                  Radar cảnh báo quá tải Zoom 14 ngày tới (TW - ĐH)
+                  <span id="zoomRadarTitle">Radar cảnh báo quá tải Zoom 14 ngày tới (TW - ĐH)</span>
                 </h3>
-                <p class="text-xs text-slate-400 mt-0.5">Tự động quét các buổi Sáng/Chiều có từ 3 lớp có thể học Online trở lên.</p>
+                <p id="zoomRadarSub" class="text-xs text-slate-400 mt-0.5">Tự động quét các buổi Sáng/Chiều có từ 3 lớp có thể học Online trở lên.</p>
               </div>
               <button onclick="copyZoomConflictMessage()" class="px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-ink text-xs font-extrabold transition-colors">
                 Copy báo nhóm
@@ -940,26 +966,17 @@
 
       <!-- ==================== VIEW 5: SIMPLIFIED MONTHLY SCORING & 2026 HISTORY ==================== -->
       <section id="view-scoring" class="hidden space-y-4">
-        <form id="scoreGate" onsubmit="event.preventDefault();submitScoreGate()" class="hidden max-w-md mx-auto bg-white rounded-[28px] border border-slate-100 shadow-card p-6 sm:p-7 space-y-4 text-center">
-          <div class="mx-auto w-12 h-12 rounded-2xl bg-brandSoft text-brand flex items-center justify-center">
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-          </div>
-          <div>
-            <h2 class="text-lg font-extrabold text-ink">Bảng điểm TW – ĐH được bảo vệ</h2>
-            <p class="text-xs text-slate-500 mt-1">Trả lời câu hỏi bảo mật để mở khoá.</p>
-          </div>
-          <div>
-            <label for="scoreGateInput" class="block text-sm font-bold text-ink text-left mb-1.5">Người xinh đẹp nhất trung tâm? <span class="font-semibold text-slate-500">(đầy đủ họ tên)</span></label>
-            <input id="scoreGateInput" type="password" autocomplete="off" placeholder="Nhập câu trả lời" class="w-full px-4 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 focus:border-brand focus:bg-white focus:outline-none text-sm font-medium" />
-            <div id="scoreGateMsg" role="alert" class="text-xs font-bold text-rose-600 mt-1.5 min-h-[16px] text-left"></div>
-          </div>
-          <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand hover:bg-brandLight text-white text-sm font-extrabold shadow-glow transition-colors">Mở khoá</button>
-        </form>
+        <div id="scoreHcsnNotice" class="hidden max-w-lg mx-auto bg-white rounded-[28px] border border-slate-100 shadow-card p-7 text-center space-y-3">
+          <div class="mx-auto w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl" aria-hidden="true">🛠</div>
+          <h2 class="text-lg font-extrabold text-ink">Bảng điểm chưa cấu hình xong cho Trung tâm HCSN</h2>
+          <p class="text-sm text-slate-600">Chức năng bảng điểm hiện chỉ dùng cho Trung tâm TW – ĐH. Với Trung tâm HCSN, chức năng này sẽ mở sau khi cấu hình xong.</p>
+          <button type="button" onclick="switchTab('personal')" class="min-h-[44px] px-6 rounded-full bg-brand hover:bg-brandLight text-white text-sm font-extrabold shadow-glow transition-colors">Về lịch cá nhân</button>
+        </div>
         <div class="bg-panel rounded-[24px] p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-3 shadow-card">
           <div>
             <div class="flex items-center gap-2">
               <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Bảng điểm cuối tháng</h2>
-              <a href="https://docs.google.com/spreadsheets/d/1HDSlLOR_62Dc-072F6XtO-NXPyhS45GhIGQYyLqW_yg/edit?gid=643280989#gid=643280989" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-300 hover:text-white underline">Mở file Sheet ↗</a>
+              <button type="button" onclick="openScoreSheet()" class="text-[11px] font-semibold text-indigo-300 hover:text-white underline inline-flex items-center gap-1 min-h-[28px]"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Mở file Sheet ↗</button>
             </div>
             <p class="text-xs text-slate-300 mt-0.5">Mặc định CSKH <strong>6đ/ngày</strong> · Trực thay đồng nghiệp (tối đa <strong>4đ/ngày</strong>) · Nửa ngày (<code>1/2</code>, <code>2/2</code>) = <code>0.5</code> công, nửa ngày còn lại tự tính trực CSKH.</p>
           </div>
@@ -1270,6 +1287,24 @@
     </div>
   </div>
 
+  <div id="sheetGateModal" role="dialog" aria-modal="true" aria-labelledby="sheetGateTitle" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <form onsubmit="event.preventDefault();submitSheetGate()" class="bg-white rounded-[28px] max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-brand">Sheet bảng điểm gốc</span>
+          <h3 id="sheetGateTitle" class="text-lg font-extrabold text-ink mt-1">Trả lời để mở file Sheet</h3>
+        </div>
+        <button type="button" onclick="closeSheetGate()" aria-label="Đóng" class="min-w-[44px] min-h-[44px] rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+      <div>
+        <label for="sheetGateInput" class="block text-sm font-bold text-ink mb-1.5">Người xinh đẹp nhất trung tâm? <span class="font-semibold text-slate-500">(đầy đủ họ tên)</span></label>
+        <input id="sheetGateInput" type="password" autocomplete="off" placeholder="Nhập câu trả lời" class="w-full px-4 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 focus:border-brand focus:bg-white focus:outline-none text-sm font-medium" />
+        <div id="sheetGateMsg" role="alert" class="text-xs font-bold text-rose-600 mt-1.5 min-h-[16px]"></div>
+      </div>
+      <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand hover:bg-brandLight text-white text-sm font-extrabold shadow-glow transition-colors">Mở khoá</button>
+    </form>
+  </div>
+
   <!-- Dry-Run Confirmation Modal before Pushing Scores to Google Sheet -->
   <div id="pushScoreConfirmModal" role="dialog" aria-modal="true" aria-labelledby="pushConfirmTitle" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
@@ -1294,6 +1329,7 @@
   <div id="guidedTourLayer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tourStepTitle">
     <div id="tourClickShield" class="tour-click-shield"></div>
     <div id="tourSpotlight" class="tour-spotlight"></div>
+    <div id="tourArrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3.5 13h5.2v8h6.6v-8h5.2z" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
     <div id="tourPopover" class="tour-popover">
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -1647,9 +1683,16 @@
     let _zoomAnalysisCache = { version: 0, map: new Map() };
     function invalidateZoomCache() { _zoomAnalysisCache = { version: _zoomAnalysisCache.version + 1, map: new Map() }; }
 
-    function analyzeTwZoomForDate(isoDate) {
-      if (_zoomAnalysisCache.map.has(isoDate)) return _zoomAnalysisCache.map.get(isoDate);
-      const twEmps = appData.employees.filter(e => e.sheet === 'TW_IHOS');
+    function zoomSheetNow() { const e = getSelectedEmployee(); return e && e.sheet === 'HCSN' ? 'HCSN' : 'TW_IHOS'; }
+    function hcsnZoomPool() {
+      return appData.zoomAccounts.filter(a => !normalizeVN(a.status).includes('cat') && !(normalizeVN(a.email).includes('dtthuy2') || normalizeVN(a.dept).includes('tw')));
+    }
+    function zoomCapacity(sheet) { return sheet === 'HCSN' ? hcsnZoomPool().length * 2 : 2; }
+    function analyzeTwZoomForDate(isoDate, sheet = 'TW_IHOS') {
+      const cap = zoomCapacity(sheet);
+      const ckey = sheet + '|' + cap + '|' + isoDate;
+      if (_zoomAnalysisCache.map.has(ckey)) return _zoomAnalysisCache.map.get(ckey);
+      const twEmps = appData.employees.filter(e => e.sheet === sheet);
       const morningRooms = new Map();
       const afternoonRooms = new Map();
       const prevISO = addDays(isoDate, -1);
@@ -1708,8 +1751,8 @@
       const afternoonList = Array.from(afternoonRooms.values()).map(r => ({ ...r, certain: r.prob >= 0.95, probPct: Math.round(r.prob * 100) }));
       const morningCertain = morningList.length > 0 && morningList.every(r => r.certain);
       const afternoonCertain = afternoonList.length > 0 && afternoonList.every(r => r.certain);
-      const morningConflict = morningList.length > 2;
-      const afternoonConflict = afternoonList.length > 2;
+      const morningConflict = morningList.length > cap;
+      const afternoonConflict = afternoonList.length > cap;
       const isPredicted = (morningConflict && !morningCertain) ||
                           (afternoonConflict && !afternoonCertain) ||
                           (!morningConflict && !afternoonConflict && (morningList.some(r => !r.certain) || afternoonList.some(r => !r.certain)));
@@ -1725,15 +1768,15 @@
         hasConflict: morningConflict || afternoonConflict,
         maxRooms: Math.max(morningList.length, afternoonList.length)
       };
-      _zoomAnalysisCache.map.set(isoDate, res);
+      _zoomAnalysisCache.map.set(ckey, res);
       return res;
     }
 
-    function getUpcomingZoomConflicts(startISO, days = 14) {
+    function getUpcomingZoomConflicts(startISO, days = 14, sheet = 'TW_IHOS') {
       const conflicts = [];
       for (let i = 0; i < days; i++) {
         const d = addDays(startISO, i);
-        const res = analyzeTwZoomForDate(d);
+        const res = analyzeTwZoomForDate(d, sheet);
         if (res.hasConflict) conflicts.push(res);
       }
       return conflicts;
@@ -2018,6 +2061,14 @@
     }
 
     const _lastKnownMerges = {};
+    function setSyncState(kind) {
+      const dot = document.getElementById('syncDot'), txt = document.getElementById('syncStatusText');
+      if (dot) dot.className = 'sync-dot ' + (kind === 'ok' ? 'ok' : kind === 'off' ? 'off' : kind === 'stale' ? 'stale' : 'load');
+      if (txt) {
+        txt.classList.toggle('is-off', kind === 'off');
+        if (kind === 'off') txt.textContent = 'Mất kết nối, kiểm tra lại đường truyền mạng';
+      }
+    }
     async function syncFromGoogleSheets(isManual = false) {
       if (state.isSyncing) return;
       if (!isManual && document.visibilityState === 'hidden') return;
@@ -2080,8 +2131,7 @@
           const hh = String(state.lastSyncTime.getHours()).padStart(2, '0');
           const mm = String(state.lastSyncTime.getMinutes()).padStart(2, '0');
           if (statusText) statusText.textContent = `Đồng bộ trực tiếp · ${hh}:${mm}`;
-          const dot = document.getElementById('syncDot');
-          if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot';
+          setSyncState('ok');
 
           // Chỉ chạy diff thông báo khi merge XLSX thành công (chống báo "Hủy lịch" giả khi rớt mạng)
           const selEmp = getSelectedEmployee();
@@ -2092,10 +2142,15 @@
         }
       } catch (err) {
         state.isLiveSynced = false;
-        if (statusText) statusText.textContent = `Dữ liệu lưu sẵn (${appData.snapshotDate}) · Nhấn thử lại`;
-        const dot = document.getElementById('syncDot');
-        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-        if (isManual) showToast('Đang dùng dữ liệu lưu sẵn (không thể kết nối trực tiếp)');
+        const netDown = !navigator.onLine || (err && err.name === 'TypeError');
+        if (netDown) {
+          setSyncState('off');
+          if (isManual) showToast('Mất kết nối, kiểm tra lại đường truyền mạng');
+        } else {
+          if (statusText) statusText.textContent = `Dữ liệu lưu sẵn (${appData.snapshotDate}) · Nhấn thử lại`;
+          setSyncState('stale');
+          if (isManual) showToast('Đang dùng dữ liệu lưu sẵn (không thể kết nối trực tiếp)');
+        }
       } finally {
         state.isSyncing = false;
         if (spinner) spinner.classList.remove('animate-spin');
@@ -2309,7 +2364,9 @@
           }
         }
       });
-      window.addEventListener('online', () => syncFromGoogleSheets(false));
+      window.addEventListener('online', () => { setSyncState('load'); syncFromGoogleSheets(true); });
+      window.addEventListener('offline', () => setSyncState('off'));
+      if (!navigator.onLine) setSyncState('off');
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         (function(){ let shown=false; const hadController = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!shown && hadController) { shown=true; const b=document.getElementById('swUpdateBanner'); if(b) b.classList.remove('hidden'); showToast('Đã có phiên bản mới — nhấn Cập nhật ngay ở đầu trang'); } }); })(); navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(async (reg) => {
@@ -2422,7 +2479,7 @@
         }
       });
       if (tab === 'team') renderTeamMatrix();
-      if (tab === 'scoring') applyScoreGate();
+      if (tab === 'scoring') applyScoreHcsn();
       if (tab === 'zoom') { renderZoomView(); if (zoomLoadState === 'idle' || zoomLoadState === 'error') loadZoomAccounts(); }
       if (tab === 'scoring') renderScoringView();
       if (tab === 'alerts') {
@@ -2463,6 +2520,13 @@
       document.getElementById('searchDropdown').classList.add('hidden');
       renderPersonalView();
       renderQuickStaffChips();
+      // Đổi người => mọi tab phụ thuộc người/trung tâm cập nhật theo
+      renderZoomConflictBanner();
+      updateAlertBadges();
+      if (state.activeTab === 'team') renderTeamMatrix();
+      if (state.activeTab === 'zoom') renderZoomView();
+      if (state.activeTab === 'alerts') renderAlertsView();
+      applyScoreHcsn();
     }
 
     function clearSearchInput() {
@@ -2503,6 +2567,7 @@
       updateAlertBadges();
       if (state.activeTab === 'team') renderTeamMatrix();
       if (state.activeTab === 'zoom') renderZoomView();
+      if (state.activeTab === 'scoring') applyScoreHcsn();
       if (state.activeTab === 'alerts') renderAlertsView();
     }
 
@@ -3026,6 +3091,14 @@
 
     // ==================== ZOOM VIEW ====================
     function renderZoomView() {
+      const zs = zoomSheetNow(), isH = zs === 'HCSN';
+      document.getElementById('twZoomHero').classList.toggle('hidden', isH);
+      document.getElementById('zoomRadarWrap').className = (isH ? 'lg:col-span-12' : 'lg:col-span-7') + ' bg-panel rounded-[26px] p-6 text-white shadow-card flex flex-col';
+      document.getElementById('zoomRadarTitle').textContent = 'Radar cảnh báo quá tải Zoom 14 ngày tới (' + (isH ? 'HCSN' : 'TW - ĐH') + ')';
+      const pool = hcsnZoomPool(), cap = zoomCapacity(zs);
+      document.getElementById('zoomRadarSub').textContent = isH
+        ? (pool.length ? `Đang có ${pool.length} tài khoản Zoom hoạt động → tối đa ${cap} lớp Online song song mỗi buổi. Cảnh báo khi một buổi có nhiều hơn ${cap} lớp.` : 'Chưa có danh sách tài khoản Zoom hoạt động. Nhập mã truy cập ở danh sách bên dưới để tính chống quá tải.')
+        : 'Tự động quét các buổi Sáng/Chiều có từ 3 lớp có thể học Online trở lên.';
       // Update Primary TW Account info if live synced
       const twAcc = appData.zoomAccounts.find(a => normalizeVN(a.email).includes('dtthuy2')) || appData.zoomAccounts.find(a => normalizeVN(a.dept).includes('tw'));
       if (twAcc) {
@@ -3035,10 +3108,12 @@
       document.getElementById('twZoomPassText').textContent = '123';
 
       // Render 14-day Conflict Radar
-      const conflicts = getUpcomingZoomConflicts(state.refDate, 14);
+      const conflicts = (isH && !pool.length) ? [] : getUpcomingZoomConflicts(state.refDate, 14, zs);
       const radarEl = document.getElementById('zoomRadarList');
-      if (conflicts.length === 0) {
-        radarEl.innerHTML = `<div class="rounded-2xl bg-panelCard p-5 text-center text-xs text-slate-300">Trong 14 ngày tới chưa phát hiện buổi nào vượt quá 2 lớp Online tại TW - ĐH.</div>`;
+      if (isH && !pool.length) {
+        radarEl.innerHTML = '<div class="rounded-2xl bg-panelCard p-5 text-center text-xs text-slate-300">Chưa có dữ liệu Zoom để tính. Hãy mở khoá danh sách tài khoản Zoom bên dưới.</div>';
+      } else if (conflicts.length === 0) {
+        radarEl.innerHTML = `<div class="rounded-2xl bg-panelCard p-5 text-center text-xs text-slate-300">Trong 14 ngày tới chưa phát hiện buổi nào vượt quá ${cap} lớp Online tại ${isH ? 'HCSN' : 'TW - ĐH'}.</div>`;
       } else {
         radarEl.innerHTML = `<a href="${ZOOM_RENT_URL}" target="_blank" rel="noopener sponsored" class="flex items-center justify-between gap-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-ink px-3.5 py-2.5 text-xs font-extrabold transition-colors"><span>Có buổi vượt 2 phòng Zoom — thuê thêm phòng nhanh</span><span class="whitespace-nowrap shrink-0">Thuê Zoom ↗</span></a>` + conflicts.map(c => `
           <div class="rounded-2xl bg-panelCard border border-amber-400/30 p-3.5 space-y-1.5">
@@ -3163,9 +3238,10 @@
     }
 
     function copyZoomConflictMessage() {
-      const conflicts = getUpcomingZoomConflicts(state.refDate, 7);
+      const zs = zoomSheetNow();
+      const conflicts = getUpcomingZoomConflicts(state.refDate, 7, zs);
       if (conflicts.length === 0) return showToast('7 ngày tới không có buổi nào quá tải Zoom');
-      const lines = ['⚠ CẢNH BÁO TRÙNG PHÒNG ZOOM TRUNG TÂM (Giới hạn 2 phòng/TK, mỗi phòng không giới hạn Breakout Room):'];
+      const lines = [zs === 'HCSN' ? `⚠ CẢNH BÁO TRÙNG PHÒNG ZOOM HCSN (Tối đa ${zoomCapacity(zs)} lớp Online song song, mỗi tài khoản 2 phòng):` : '⚠ CẢNH BÁO TRÙNG PHÒNG ZOOM TRUNG TÂM (Giới hạn 2 phòng/TK, mỗi phòng không giới hạn Breakout Room):'];
       conflicts.forEach(c => {
         if (c.morningConflict) lines.push(`• ${formatVNDate(c.date, true)} - Sáng ${c.morningCertain ? '' : '(Dự đoán) '}(${c.morning.length} lớp): ${c.morning.map(r => r.title).join(' | ')}`);
         if (c.afternoonConflict) lines.push(`• ${formatVNDate(c.date, true)} - Chiều ${c.afternoonCertain ? '' : '(Dự đoán) '}(${c.afternoon.length} lớp): ${c.afternoon.map(r => r.title).join(' | ')}`);
@@ -3382,23 +3458,23 @@
       setAccessCode(el.value); zoomLoadState = 'idle'; loadZoomAccounts();
     }
 
-    // ==================== CỔNG BẢO VỆ BẢNG ĐIỂM ====================
-    // Khoá giao diện bằng câu hỏi bảo mật (chỉ lưu mã băm, không lưu đáp án thô). Nhớ 24 giờ trên thiết bị.
+    // ==================== KHOÁ LINK SHEET BẢNG ĐIỂM GỐC ====================
+    // Chỉ lưu mã băm (không lưu đáp án thô). Nhớ 24 giờ trên thiết bị. Đây là khoá giao diện, không phải bảo mật thật.
     const SCORE_GATE_HASH = '2d423d51dbc4aa84c69b42b72dfa546bc547adef7b7f17e41b7f72f7d93e5461';
     const SCORE_GATE_KEY = 'lth_v4_score_unlock';
+    const SCORE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1HDSlLOR_62Dc-072F6XtO-NXPyhS45GhIGQYyLqW_yg/edit?gid=643280989#gid=643280989';
     function isScoreUnlocked() {
       try { const t = Number(localStorage.getItem(SCORE_GATE_KEY) || 0); return t > 0 && Date.now() - t < 24 * 3600 * 1000; } catch (e) { return false; }
     }
-    function applyScoreGate() {
-      const v = document.getElementById('view-scoring'), g = document.getElementById('scoreGate');
-      if (!v || !g) return;
-      const locked = !isScoreUnlocked();
-      v.classList.toggle('locked', locked);
-      g.classList.toggle('hidden', !locked);
-      if (locked) setTimeout(() => { const i = document.getElementById('scoreGateInput'); if (i && state.activeTab === 'scoring') i.focus(); }, 80);
+    function openScoreSheet() {
+      if (isScoreUnlocked()) { window.open(SCORE_SHEET_URL, '_blank', 'noopener'); return; }
+      const m = document.getElementById('sheetGateModal'); m.classList.remove('hidden');
+      document.getElementById('sheetGateMsg').textContent = '';
+      setTimeout(() => document.getElementById('sheetGateInput').focus(), 60);
     }
-    async function submitScoreGate() {
-      const inp = document.getElementById('scoreGateInput'), msg = document.getElementById('scoreGateMsg');
+    function closeSheetGate() { document.getElementById('sheetGateModal').classList.add('hidden'); }
+    async function submitSheetGate() {
+      const inp = document.getElementById('sheetGateInput'), msg = document.getElementById('sheetGateMsg');
       const norm = normalizeVN(inp.value).replace(/\s+/g, ' ');
       let hex = '';
       try {
@@ -3407,8 +3483,16 @@
       } catch (e) { msg.textContent = 'Trình duyệt không hỗ trợ kiểm tra, hãy mở bằng HTTPS.'; return; }
       if (hex === SCORE_GATE_HASH) {
         try { localStorage.setItem(SCORE_GATE_KEY, String(Date.now())); } catch (e) {}
-        inp.value = ''; msg.textContent = ''; applyScoreGate();
+        inp.value = ''; closeSheetGate(); window.open(SCORE_SHEET_URL, '_blank', 'noopener');
       } else { msg.textContent = 'Chưa đúng, thử lại nhé.'; inp.select(); }
+    }
+    // Tab Bảng điểm: HCSN chưa cấu hình xong
+    function applyScoreHcsn() {
+      const v = document.getElementById('view-scoring'); if (!v) return;
+      const e = getSelectedEmployee();
+      const off = !!(e && e.sheet === 'HCSN');
+      v.classList.toggle('hcsn-off', off);
+      document.getElementById('scoreHcsnNotice').classList.toggle('hidden', !off);
     }
 
     function getAppsScriptUrl() {
@@ -4232,6 +4316,8 @@
           state.teamCenter = savedProfile.center;
         }
       }
+      const profileBroken = !!savedProfile && !defaultEmp;
+      if (profileBroken) { try { localStorage.removeItem(STORAGE_KEYS.PROFILE); } catch (e) {} savedProfile = null; }
       if (!defaultEmp) {
         defaultEmp = appData.employees.find(e => e.code === 'vdbminh') ||
                      appData.employees.find(e => e.sheet === 'TW_IHOS') ||
@@ -4459,13 +4545,13 @@
         desktopSelector: '#nav-zoom',
         mobileSelector: '#mob-nav-zoom',
         title: 'Phòng Zoom & Cảnh báo trùng lịch',
-        desc: 'Tự động phát hiện ngày có trên 2 lớp Zoom cùng buổi của Trung tâm TW – ĐH, kèm danh bạ 14 tài khoản Zoom sao chép một chạm.'
+        desc: 'Tự động phát hiện ngày có trên 2 lớp Zoom cùng buổi của Trung tâm TW – ĐH, kèm danh bạ tài khoản Zoom (nhập mã truy cập một lần) sao chép một chạm. Với nhân sự HCSN, app tính quá tải theo số Zoom còn hoạt động.'
       },
       {
         desktopSelector: '#nav-scoring',
         mobileSelector: '#mob-nav-scoring',
         title: 'Bảng điểm tự động (Trung tâm TW – ĐH)',
-        desc: 'Tự tính điểm theo quy chế 1/2 – 2/2, xem trước bảng điểm chi tiết và ghi thẳng vào Google Sheet công khai. Lưu ý: hiện chỉ áp dụng cho 18 cán bộ TW – ĐH.'
+        desc: 'Tự tính điểm theo quy chế 1/2 – 2/2, xem trước bảng điểm chi tiết và ghi thẳng vào Google Sheet. Lưu ý: hiện chỉ áp dụng cho cán bộ TW – ĐH; HCSN đang chờ cấu hình.'
       },
       {
         desktopSelector: '#nav-alerts',
@@ -4497,6 +4583,7 @@
       localStorage.setItem(TOUR_STORAGE_KEY, '1');
       const layer = document.getElementById('guidedTourLayer');
       if (layer) layer.classList.add('hidden');
+      const _ar = document.getElementById('tourArrow'); if (_ar) _ar.style.display = 'none';
       if (!skipped) showToast('Bạn đã hoàn thành hướng dẫn sử dụng!');
     }
 
@@ -4565,16 +4652,27 @@
 
         // Position popover cleanly below or above spotlight without ever clipping
         const popH = popover.offsetHeight || 205;
-        let pTop = sTop + sH + 14;
+        const gap = 46; // chừa chỗ cho mũi tên
+        let pTop = sTop + sH + gap;
+        let below = true;
         if (pTop + popH > vh - 12) {
-          pTop = Math.max(12, sTop - popH - 14);
+          pTop = Math.max(12, sTop - popH - gap);
+          below = false;
         }
+        const arrow = document.getElementById('tourArrow');
+        const ax = Math.max(12, Math.min(vw - 46, rect.left + rect.width / 2 - 17));
+        arrow.style.display = 'block';
+        arrow.style.left = ax + 'px';
+        arrow.className = below ? 'up' : 'down';
+        arrow.style.top = (below ? sTop + sH + 8 : sTop - 42) + 'px';
+        arrow.firstElementChild.style.transform = below ? 'none' : 'rotate(180deg)';
         let pLeft = sLeft + (sW / 2) - (popW / 2);
         pLeft = Math.max(12, Math.min(vw - popW - 12, pLeft));
         popover.style.top = pTop + 'px';
         popover.style.left = pLeft + 'px';
       } else {
         spotlight.style.display = 'none';
+        const ar = document.getElementById('tourArrow'); if (ar) ar.style.display = 'none';
         popover.style.top = Math.max(20, (vh - 210) / 2) + 'px';
         popover.style.left = Math.max(12, (vw - popW) / 2) + 'px';
       }
