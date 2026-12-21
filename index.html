@@ -28,7 +28,7 @@
     html { scroll-behavior: smooth; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(91,75,255,.45) transparent; -webkit-text-size-adjust: 100%; }
     body { overscroll-behavior-y: none; }
     a, button, [role="button"], input, select, label, summary { touch-action: manipulation; }
-    .overflow-y-auto, .overflow-x-auto, .custom-scroll, .dark-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; scrollbar-width: thin; }
+    .overflow-y-auto, .overflow-x-auto, .custom-scroll, .dark-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: auto; scrollbar-width: thin; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.35); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; transition: background-color .2s; }
@@ -443,7 +443,7 @@
   <div class="max-w-[1380px] mx-auto bg-shell rounded-none sm:rounded-[32px] shadow-shell border-0 sm:border sm:border-white/80" style="overflow-x: clip;">
 
     <!-- Top Navigation Bar -->
-    <header class="hidden lg:flex sticky top-0 z-50 px-7 py-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_6px_22px_-12px_rgba(22,24,41,0.16)] rounded-t-[32px] items-center justify-between gap-3">
+    <header class="hidden lg:flex sticky top-0 z-50 px-7 py-4 bg-white border-b border-slate-200/80 shadow-[0_6px_22px_-12px_rgba(22,24,41,0.16)] rounded-t-[32px] items-center justify-between gap-3">
       <!-- Brand -->
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4BFF] to-[#7D70FF] flex items-center justify-center shadow-glow shrink-0">
@@ -1003,7 +1003,7 @@
         </div>
 
         <!-- Mobile Sticky Score Summary Bar -->
-        <div id="mobileStickyScoreBar" class="lg:hidden sticky top-0 z-30 -mx-3.5 px-3.5 py-2.5 bg-white/95 backdrop-blur-md border-b border-slate-200/90 flex items-center justify-between gap-2 shadow-sm">
+        <div id="mobileStickyScoreBar" class="lg:hidden sticky top-0 z-30 -mx-3.5 px-3.5 py-2.5 bg-white border-b border-slate-200/90 flex items-center justify-between gap-2 shadow-sm">
           <div class="min-w-0">
             <div id="mobStickyStaff" class="text-xs font-extrabold text-ink truncate">Bảng điểm TW – ĐH</div>
             <div id="mobStickyMeta" class="text-[11px] font-semibold text-slate-500 truncate">CSKH + Tập huấn</div>
@@ -1156,7 +1156,7 @@
 
 
   <!-- Mobile Native-App Bottom Navigation Bar -->
-  <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-6px_24px_-10px_rgba(22,24,41,0.16)] mob-bottom-nav px-1.5 pt-1.5">
+  <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-slate-200/90 shadow-[0_-6px_24px_-10px_rgba(22,24,41,0.16)] mob-bottom-nav px-1.5 pt-1.5">
     <div class="grid grid-cols-4 gap-1.5 max-w-lg mx-auto" role="tablist" aria-label="Điều hướng chính">
       <button type="button" onclick="switchTab('personal')" id="mob-nav-personal" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center py-1.5 rounded-2xl text-[11px] font-extrabold text-brand bg-brandSoft/80 transition-all">
         <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -3130,19 +3130,16 @@
       if (!topBar || !inner || !container) return;
       const tbl = container.querySelector('table');
       inner.style.width = (tbl ? tbl.scrollWidth : container.scrollWidth) + 'px';
-      let syncing = false;
-      topBar.onscroll = () => {
-        if (syncing) return;
-        syncing = true;
-        container.scrollLeft = topBar.scrollLeft;
-        syncing = false;
+      let lock = null;
+      const link = (a, b, name) => {
+        a.addEventListener('scroll', () => {
+          if (lock && lock !== name) return;
+          lock = name;
+          if (b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft;
+          clearTimeout(link._t); link._t = setTimeout(() => { lock = null; }, 80);
+        }, { passive: true });
       };
-      container.onscroll = () => {
-        if (syncing) return;
-        syncing = true;
-        topBar.scrollLeft = container.scrollLeft;
-        syncing = false;
-      };
+      if (!topBar._linked) { topBar._linked = true; link(topBar, container, 'top'); link(container, topBar, 'main'); }
     }
 
     function scrollTeamMatrix(dx) {
